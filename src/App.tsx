@@ -50,7 +50,7 @@ import type {
   WifiQrConfig
 } from './types/router';
 
-const APP_VERSION = 'v2.4.1';
+const APP_VERSION = 'v2.4.2';
 const POLL_MS = 2500;
 const PROBE_EVERY_TICKS = 2;
 const MAX_PING_POINTS = 18;
@@ -155,12 +155,26 @@ export default function App() {
   const tickRef = useRef(0);
   const inFlightRef = useRef(false);
   const card4Ref = useRef<HTMLElement | null>(null);
+  const alertEnabledRef = useRef(alertEnabled);
+  const noticeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    alertEnabledRef.current = alertEnabled;
+  }, [alertEnabled]);
 
   const showNotice = useCallback((msg: string) => {
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
     setNotice(msg);
-    window.setTimeout(() => {
+    noticeTimerRef.current = window.setTimeout(() => {
       setNotice((prev) => (prev === msg ? null : prev));
+      noticeTimerRef.current = null;
     }, 3500);
+  }, []);
+
+  useEffect(() => () => {
+    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -218,7 +232,7 @@ export default function App() {
         setProbe(p);
         setPingHistory((prev) => [...prev.slice(-(MAX_PING_POINTS - 1)), p.latencyMs]);
 
-        if (alertEnabled && (p.status === 'offline' || p.status === 'high_latency')) {
+        if (alertEnabledRef.current && (p.status === 'offline' || p.status === 'high_latency')) {
           const now = Date.now();
           if (now - lastAlertAtRef.current > 15_000) {
             lastAlertAtRef.current = now;
@@ -230,7 +244,7 @@ export default function App() {
       setIsRefreshing(false);
       inFlightRef.current = false;
     }
-  }, [alertEnabled, showNotice]);
+  }, [showNotice]);
 
   useEffect(() => {
     const init = async () => {
@@ -486,11 +500,15 @@ export default function App() {
               <ShieldAlert className="h-5 w-5" />
             )}
             {securityAudit.status !== 'safe' && (
-              <span
-                className={`absolute right-2 top-2 h-2 w-2 rounded-full ring-2 ring-[var(--hig-card)] ${
-                  securityAudit.status === 'alert' ? 'bg-[#FF3B30] animate-pulse' : 'bg-[#FF9500]'
-                }`}
-              />
+              <>
+                <span
+                  aria-hidden="true"
+                  className={`absolute right-2 top-2 h-2 w-2 rounded-full ring-2 ring-[var(--hig-card)] ${
+                    securityAudit.status === 'alert' ? 'bg-[#FF3B30] animate-pulse' : 'bg-[#FF9500]'
+                  }`}
+                />
+                <span className="sr-only">มีความเสี่ยงความปลอดภัย</span>
+              </>
             )}
           </button>
           <button
@@ -548,7 +566,7 @@ export default function App() {
             type="button"
             onClick={() => void handleToggleKeepAlive()}
             disabled={isToggling}
-            className={`flex min-h-[42px] items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-white transition active:scale-95 disabled:opacity-60 ${
+            className={`flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-white transition active:scale-95 disabled:opacity-60 ${
               active ? 'bg-[#34C759]' : 'bg-[#007AFF]'
             }`}
           >
@@ -771,9 +789,15 @@ export default function App() {
 
       {/* Card 4: Combined 3-Tab Card (Watchdog | Speed | Security) */}
       <section ref={card4Ref} className="hig-card rounded-[22px] p-3.5 shadow-sm">
-        <div className="mb-2.5 grid w-full grid-cols-3 rounded-xl bg-black/[0.06] p-0.5 text-[12px] dark:bg-white/[0.1]">
+        <div
+          role="tablist"
+          aria-label="เครื่องมือตรวจสอบเราเตอร์"
+          className="mb-2.5 grid w-full grid-cols-3 rounded-xl bg-black/[0.06] p-0.5 text-[12px] dark:bg-white/[0.1]"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={bottomTab === 'watchdog'}
             onClick={() => setBottomTab('watchdog')}
             className={`min-h-[36px] rounded-lg px-2 font-medium transition ${
               bottomTab === 'watchdog'
@@ -785,6 +809,8 @@ export default function App() {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={bottomTab === 'speed'}
             onClick={() => setBottomTab('speed')}
             className={`min-h-[36px] rounded-lg px-2 font-medium transition ${
               bottomTab === 'speed'
@@ -796,6 +822,8 @@ export default function App() {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={bottomTab === 'security'}
             onClick={() => setBottomTab('security')}
             className={`relative min-h-[36px] rounded-lg px-2 font-medium transition ${
               bottomTab === 'security'
@@ -805,11 +833,15 @@ export default function App() {
           >
             Security
             {securityAudit.status !== 'safe' && (
-              <span
-                className={`absolute right-2 top-2 h-1.5 w-1.5 rounded-full ${
-                  securityAudit.status === 'alert' ? 'bg-[#FF3B30]' : 'bg-[#FF9500]'
-                }`}
-              />
+              <>
+                <span
+                  aria-hidden="true"
+                  className={`absolute right-2 top-2 h-1.5 w-1.5 rounded-full ${
+                    securityAudit.status === 'alert' ? 'bg-[#FF3B30]' : 'bg-[#FF9500]'
+                  }`}
+                />
+                <span className="sr-only">มีความเสี่ยงความปลอดภัย</span>
+              </>
             )}
           </button>
         </div>

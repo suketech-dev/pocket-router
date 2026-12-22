@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { Eye, EyeOff, Lock, QrCode, Trash2, Unlock, X } from 'lucide-react';
 import {
@@ -17,6 +17,9 @@ interface WifiQrModalProps {
   onClear: () => void;
   onVaultUnlocked: (cfg: WifiQrConfig) => void;
 }
+
+const MAX_PIN_ATTEMPTS = 5;
+const LOCKOUT_SECONDS = 30;
 
 function escapeWifiField(val: string): string {
   return val.replace(/([\\;,:"])/g, '\\$1');
@@ -38,8 +41,11 @@ export function WifiQrModal({
   const [usePinVault, setUsePinVault] = useState(() => hasEncryptedQrVault());
   const [isLocked, setIsLocked] = useState(() => hasEncryptedQrVault() && !config.ssid);
   const [pinError, setPinError] = useState<string | null>(null);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [lockoutSec, setLockoutSec] = useState(0);
   const [confirmClear, setConfirmClear] = useState(false);
   const [dataUrl, setDataUrl] = useState<string>('');
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setSsid(config.ssid);
@@ -49,13 +55,25 @@ export function WifiQrModal({
 
   useEffect(() => {
     if (open) {
+      returnFocusRef.current = document.activeElement as HTMLElement | null;
       setPin('');
       setPinError(null);
       setShowPassword(false);
       setConfirmClear(false);
       setIsLocked(hasEncryptedQrVault() && !config.ssid);
+      return;
     }
+    returnFocusRef.current?.focus();
+    returnFocusRef.current = null;
   }, [open, config.ssid]);
+
+  useEffect(() => {
+    if (lockoutSec <= 0) return;
+    const t = window.setInterval(() => {
+      setLockoutSec((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [lockoutSec]);
 
   useEffect(() => {
     if (!confirmClear) return;
@@ -90,6 +108,10 @@ export function WifiQrModal({
   if (!open) return null;
 
   const handleUnlock = async () => {
+    if (lockoutSec > 0) {
+      setPinError(`กรอกผิดหลายครั้ง กรุณารอ ${lockoutSec} วินาที`);
+      return;
+    }
     if (pin.length < 4) {
       setPinError('กรอก PIN อย่างน้อย 4 หลัก');
       return;
@@ -101,10 +123,20 @@ export function WifiQrModal({
       setEncryption(unlocked.encryption);
       setIsLocked(false);
       setPinError(null);
+      setFailedAttempts(0);
+      setLockoutSec(0);
       setConfirmClear(false);
       onVaultUnlocked(unlocked);
     } catch {
-      setPinError('PIN ไม่ถูกต้อง');
+      const nextFails = failedAttempts + 1;
+      if (nextFails >= MAX_PIN_ATTEMPTS) {
+        setFailedAttempts(0);
+        setLockoutSec(LOCKOUT_SECONDS);
+        setPinError(`กรอกผิดครบ ${MAX_PIN_ATTEMPTS} ครั้ง กรุณารอ ${LOCKOUT_SECONDS} วินาที`);
+      } else {
+        setFailedAttempts(nextFails);
+        setPinError(`PIN ไม่ถูกต้อง (เหลืออีก ${MAX_PIN_ATTEMPTS - nextFails} ครั้ง)`);
+      }
     }
   };
 
@@ -112,12 +144,16 @@ export function WifiQrModal({
     const next: WifiQrConfig = { ssid: ssid.trim(), password, encryption };
     if (usePinVault) {
       if (pin.length < 4) {
-        setPinError('ตั้ง PIN อย่างน้อย 4 หลักเพื่อเข้ารหัส AES-256-GCM');
+        setPinError('ตั้ง PIN อย่างน้อย 4 หลัก (แนะนำ 6-8 หลัก) เพื่อเข้ารหัส');
         return;
       }
-      await saveEncryptedQrVault(next, pin);
-      onSave(next, true);
-      onClose();
+      try {
+        await saveEncryptedQrVault(next, pin);
+        onSave(next, true);
+        onClose();
+      } catch {
+        setPinError('เข้ารหัสไม่สำเร็จ (ต้องเปิดผ่าน HTTPS และพื้นที่เครื่องต้องไม่เต็ม)');
+      }
       return;
     }
     clearEncryptedQrVault();
@@ -137,6 +173,8 @@ export function WifiQrModal({
     setPin('');
     setUsePinVault(false);
     setIsLocked(false);
+    setFailedAttempts(0);
+    setLockoutSec(0);
     setPinError(null);
     setConfirmClear(false);
     onClear();
@@ -193,22 +231,28 @@ export function WifiQrModal({
               maxLength={8}
               value={pin}
               onChange={(e) => setPin(e.target.value)}
+              disabled={lockoutSec > 0}
               placeholder="กรอก PIN (4-8 หลัก)"
-              className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-3 py-2.5 text-center text-[15px] tracking-widest outline-none focus:border-[#007AFF] dark:border-white/10 dark:bg-white/[0.06]"
+              aria-label="PIN ปลดล็อก Wi-Fi QR Vault"
+              className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-3 py-2.5 text-center text-[15px] tracking-widest outline-none focus:border-[#007AFF] disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.06]"
             />
 
             {pinError && (
-              <div className="text-center text-[12px] font-medium text-[#D70015] dark:text-[#FF453A]">
+              <div
+                role="alert"
+                className="text-center text-[12px] font-medium text-[#D70015] dark:text-[#FF453A]"
+              >
                 {pinError}
               </div>
             )}
 
             <button
               type="submit"
-              className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl bg-[#007AFF] py-2.5 text-[14px] font-semibold text-white active:scale-[0.98]"
+              disabled={lockoutSec > 0}
+              className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl bg-[#007AFF] py-2.5 text-[14px] font-semibold text-white active:scale-[0.98] disabled:opacity-50"
             >
               <Unlock className="h-4 w-4" />
-              <span>ปลดล็อก</span>
+              <span>{lockoutSec > 0 ? `รอปลดล็อก (${lockoutSec}s)` : 'ปลดล็อก'}</span>
             </button>
 
             <button
@@ -242,12 +286,19 @@ export function WifiQrModal({
                 value={ssid}
                 onChange={(e) => setSsid(e.target.value)}
                 placeholder="ชื่อ Wi-Fi (SSID)"
+                aria-label="ชื่อ Wi-Fi (SSID)"
                 className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-3 py-2 text-[13px] outline-none focus:border-[#007AFF] dark:border-white/10 dark:bg-white/[0.06]"
               />
 
-              <div className="grid grid-cols-2 rounded-xl bg-black/[0.06] p-1 text-[12px] dark:bg-white/[0.1]">
+              <div
+                role="tablist"
+                aria-label="ประเภทการเข้ารหัส Wi-Fi"
+                className="grid grid-cols-2 rounded-xl bg-black/[0.06] p-1 text-[12px] dark:bg-white/[0.1]"
+              >
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={encryption === 'WPA'}
                   onClick={() => setEncryption('WPA')}
                   className={`min-h-[36px] rounded-lg font-medium transition ${
                     encryption === 'WPA'
@@ -259,6 +310,8 @@ export function WifiQrModal({
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={encryption === 'nopass'}
                   onClick={() => setEncryption('nopass')}
                   className={`min-h-[36px] rounded-lg font-medium transition ${
                     encryption === 'nopass'
@@ -277,6 +330,7 @@ export function WifiQrModal({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="รหัสผ่าน Hotspot"
+                    aria-label="รหัสผ่าน Hotspot"
                     className="w-full rounded-xl border border-black/10 bg-black/[0.03] py-2 pl-3 pr-11 text-[13px] outline-none focus:border-[#007AFF] dark:border-white/10 dark:bg-white/[0.06]"
                   />
                   <button
@@ -313,13 +367,17 @@ export function WifiQrModal({
                   maxLength={8}
                   value={pin}
                   onChange={(e) => setPin(e.target.value)}
-                  placeholder="ตั้ง PIN 4-8 หลักสำหรับล็อก Vault"
+                  placeholder="ตั้ง PIN (แนะนำ 6-8 หลัก)"
+                  aria-label="ตั้ง PIN เข้ารหัส Vault"
                   className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-3 py-2 text-[13px] outline-none focus:border-[#007AFF] dark:border-white/10 dark:bg-white/[0.06]"
                 />
               )}
 
               {pinError && (
-                <div className="text-center text-[11px] font-medium text-[#D70015] dark:text-[#FF453A]">
+                <div
+                  role="alert"
+                  className="text-center text-[11px] font-medium text-[#D70015] dark:text-[#FF453A]"
+                >
                   {pinError}
                 </div>
               )}
