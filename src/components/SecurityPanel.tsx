@@ -5,7 +5,6 @@ import {
   ExternalLink,
   KeyRound,
   ShieldAlert,
-  ShieldCheck,
   Trash2
 } from 'lucide-react';
 import {
@@ -78,42 +77,78 @@ export function SecurityPanel({
     onClearLogs();
   };
 
-  const statusTone =
-    audit.status === 'alert'
-      ? 'border-[var(--v-red)]/35 bg-[var(--v-red)]/10 text-[var(--v-red)]'
-      : audit.status === 'warning'
-        ? 'border-[#f5a623]/40 bg-[#f5a623]/10 text-[var(--v-amber)]'
-        : 'border-[var(--v-green)]/35 bg-[var(--v-green)]/10 text-[var(--v-green)]';
+  const ringColor =
+    audit.status === 'alert' ? '#ff6166' : audit.status === 'warning' ? '#f5a623' : '#30d158';
+  const radius = 19;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - audit.score / 100);
 
   return (
     <div className="space-y-2.5">
-      {/* Score & Status Summary */}
-      <div className={`flex items-center justify-between rounded-md border px-3 py-2 ${statusTone}`}>
-        <div className="flex items-center gap-2">
-          {audit.status === 'safe' ? (
-            <ShieldCheck className="h-4 w-4 shrink-0" />
-          ) : (
-            <ShieldAlert className="h-4 w-4 shrink-0" />
-          )}
-          <div className="text-[12px] font-medium">
-            {audit.status === 'alert'
-              ? 'พบความเสี่ยงความปลอดภัย'
-              : audit.status === 'warning'
-                ? 'ควรเพิ่มความปลอดภัย'
-                : 'ความปลอดภัยอยู่ในเกณฑ์ดี'}
+      {/* Circular Score Gauge Banner */}
+      <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2.5">
+        <div className="flex items-center gap-3">
+          <div className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+            <svg viewBox="0 0 48 48" className="h-12 w-12 -rotate-90">
+              <circle
+                cx="24"
+                cy="24"
+                r={radius}
+                fill="none"
+                stroke="var(--v-border-strong)"
+                strokeWidth="3.5"
+              />
+              <circle
+                cx="24"
+                cy="24"
+                r={radius}
+                fill="none"
+                stroke={ringColor}
+                strokeWidth="3.5"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={dashOffset}
+                className="transition-all duration-500"
+              />
+            </svg>
+            <span className="absolute font-mono text-[12px] font-bold tabular-nums text-[var(--v-fg)]">
+              {audit.score}
+            </span>
+          </div>
+          <div>
+            <div className="text-[13px] font-semibold tracking-tight text-[var(--v-fg)]">
+              {audit.status === 'alert'
+                ? 'พบความเสี่ยงความปลอดภัย'
+                : audit.status === 'warning'
+                  ? 'ควรเสริมความปลอดภัย'
+                  : 'ความปลอดภัยอยู่ในเกณฑ์ดี'}
+            </div>
+            <div className="font-mono text-[11px] text-[var(--v-muted)]">
+              {audit.checks.filter((c) => c.passed).length}/{audit.checks.length} checks passed
+            </div>
           </div>
         </div>
-        <span className="font-mono text-[12px] font-semibold tabular-nums">{audit.score}/100</span>
+        <span
+          className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium ${
+            audit.status === 'alert'
+              ? 'border-[var(--v-red)]/35 bg-[var(--v-red)]/10 text-[var(--v-red)]'
+              : audit.status === 'warning'
+                ? 'border-[#f5a623]/40 bg-[#f5a623]/10 text-[var(--v-amber)]'
+                : 'border-[var(--v-green)]/35 bg-[var(--v-green)]/10 text-[var(--v-green)]'
+          }`}
+        >
+          {audit.status === 'alert' ? 'Alert' : audit.status === 'warning' ? 'Review' : 'Secure'}
+        </span>
       </div>
 
       {/* Checklist */}
-      <div className="divide-y divide-[var(--v-border)] overflow-hidden rounded-md border border-[var(--v-border)]">
+      <div className="divide-y divide-[var(--v-border)] overflow-hidden rounded-lg border border-[var(--v-border)]">
         {audit.checks.map((c) => (
           <div
             key={c.id}
-            className="flex items-center justify-between bg-[var(--v-surface-2)] px-2.5 py-2 text-[11px]"
+            className="flex items-center justify-between bg-[var(--v-surface-2)] px-3 py-2 text-[11px]"
           >
-            <div className="flex min-w-0 items-center gap-1.5">
+            <div className="flex min-w-0 items-center gap-2">
               {c.passed ? (
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--v-green)]" />
               ) : (
@@ -127,7 +162,7 @@ export function SecurityPanel({
       </div>
 
       {/* Strong Password Generator (CSPRNG) */}
-      <div className="rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)] p-2.5">
+      <div className="rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] p-2.5">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
@@ -187,11 +222,11 @@ export function SecurityPanel({
               <span>{confirmClear ? 'แตะอีกครั้งเพื่อล้าง' : 'ล้าง'}</span>
             </button>
           </div>
-          <div className="divide-y divide-[var(--v-border)] overflow-hidden rounded-md border border-[var(--v-border)]">
+          <div className="divide-y divide-[var(--v-border)] overflow-hidden rounded-lg border border-[var(--v-border)]">
             {logs.slice(0, 2).map((entry) => (
               <div
                 key={entry.id}
-                className="flex items-center justify-between bg-[var(--v-surface)] px-2.5 py-1.5 text-[11px]"
+                className="flex items-center justify-between bg-[var(--v-surface)] px-3 py-1.5 text-[11px]"
               >
                 <span
                   className={`truncate ${
