@@ -18,16 +18,31 @@ import {
   Router,
   Search,
   ShieldAlert,
+  ShieldCheck,
   Users
 } from 'lucide-react';
 import { PocketRouter, isLiveOtaOrigin, isNativeAndroid } from './plugins/pocketRouter';
 import { probeInternetHealth } from './services/internetProbe';
 import { triggerWatchdogAlert } from './services/alertChime';
+import {
+  appendSecurityLog,
+  clearSecurityLogs,
+  computeSecurityAudit,
+  getDeviceKey,
+  hasEncryptedQrVault,
+  loadSecurityLogs,
+  loadTrustedDevices,
+  saveTrustedDevices,
+  type SecurityLogEntry,
+  type TrustedDevice
+} from './services/securityMonitor';
 import { LatencySparkline } from './components/LatencySparkline';
 import { WifiQrModal } from './components/WifiQrModal';
 import { SpeedTestPanel } from './components/SpeedTestPanel';
+import { SecurityPanel } from './components/SecurityPanel';
 import { UptimeClock } from './components/UptimeClock';
 import type {
+  ConnectedDevice,
   ConnectedDevicesResult,
   PermissionStatusResult,
   ProbeResult,
@@ -35,7 +50,7 @@ import type {
   WifiQrConfig
 } from './types/router';
 
-const APP_VERSION = 'v2.3';
+const APP_VERSION = 'v2.4';
 const POLL_MS = 2500;
 const PROBE_EVERY_TICKS = 2;
 const MAX_PING_POINTS = 18;
@@ -59,13 +74,12 @@ function loadPrefs(): RouterPrefs {
     const raw = localStorage.getItem(PREFS_STORAGE_KEY);
     if (!raw) return { dataCapMb: 0, alertEnabled: false };
     const parsed = JSON.parse(raw) as Partial<RouterPrefs>;
-    const cap = typeof parsed.dataCapMb === 'number' && CAP_OPTIONS_MB.includes(parsed.dataCapMb as (typeof CAP_OPTIONS_MB)[number])
-      ? parsed.dataCapMb
-      : 0;
-    return {
-      dataCapMb: cap,
-      alertEnabled: Boolean(parsed.alertEnabled)
-    };
+    const cap =
+      typeof parsed.dataCapMb === 'number' &&
+      CAP_OPTIONS_MB.includes(parsed.dataCapMb as (typeof CAP_OPTIONS_MB)[number])
+        ? parsed.dataCapMb
+        : 0;
+    return { dataCapMb: cap, alertEnabled: Boolean(parsed.alertEnabled) };
   } catch {
     return { dataCapMb: 0, alertEnabled: false };
   }
@@ -75,11 +89,12 @@ function savePrefs(prefs: RouterPrefs): void {
   try {
     localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
   } catch {
-    // ignore storage errors
+    // ignore
   }
 }
 
 function loadQrConfig(): WifiQrConfig {
+  if (hasEncryptedQrVault()) return DEFAULT_QR;
   try {
     const raw = localStorage.getItem(QR_STORAGE_KEY);
     if (!raw) return DEFAULT_QR;
@@ -122,8 +137,11 @@ export default function App() {
   const [sessionBase, setSessionBase] = useState<{ rx: number; tx: number } | null>(null);
   const [dataCapMb, setDataCapMb] = useState<number>(initialPrefs.dataCapMb);
   const [alertEnabled, setAlertEnabled] = useState<boolean>(initialPrefs.alertEnabled);
-  const [bottomTab, setBottomTab] = useState<'watchdog' | 'speed'>('watchdog');
+  const [bottomTab, setBottomTab] = useState<'watchdog' | 'speed' | 'security'>('watchdog');
   const [scanResult, setScanResult] = useState<ConnectedDevicesResult | null>(null);
+  const [trustedDevices, setTrustedDevices] = useState<TrustedDevice[]>(loadTrustedDevices);
+  const [securityLogs, setSecurityLogs] = useState<SecurityLogEntry[]>(loadSecurityLogs);
+  const [vaultLocked, setVaultLocked] = useState<boolean>(() => hasEncryptedQrVault());
   const [isScanning, setIsScanning] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
@@ -147,6 +165,22 @@ export default function App() {
   useEffect(() => {
     savePrefs({ dataCapMb, alertEnabled });
   }, [dataCapMb, alertEnabled]);
+
+  const securityAudit = useMemo(
+    () =>
+      computeSecurityAudit(
+        scanResult?.devices ?? [],
+        trustedDevices,
+        qrConfig,
+        vaultLocked
+      ),
+    [scanResult, trustedDevices, qrConfig, vaultLocked]
+  );
+
+  const trustedKeySet = useMemo(
+    () => new Set(trustedDevices.map((t) => t.key)),
+    [trustedDevices]
+  );
 
   const refresh = useCallback(async (forceProbe = false) => {
     if (inFlightRef.current) return;
@@ -233,6 +267,7 @@ export default function App() {
     if (capProgressPct >= 100 && !capWarnedRef.current) {
       capWarnedRef.current = true;
       showNotice(`ใช้ข้อมูลครบโควต้า ${dataCapMb / 1024} GB แล้ว`);
+      setSecurityLogs(appendSecurityLog('warn', `ใช้ข้อมูลถึงโควต้า ${dataCapMb / 1024} GB`));
       if (alertEnabled) triggerWatchdogAlert('high_latency');
     }
   }, [capProgressPct, dataCapMb, alertEnabled, showNotice]);
@@ -243,8 +278,14 @@ export default function App() {
     try {
       const res = await PocketRouter.scanConnectedDevices();
       setScanResult(res);
-      if (res.devices.length > 0) {
-        showNotice(`พบอุปกรณ์เชื่อมต่อ ${res.devices.length} เครื่อง`);
+      const unknown = res.devices.filter((d) => !trustedKeySet.has(getDeviceKey(d)));
+      if (unknown.length > 0) {
+        const ips = unknown.map((u) => u.ip).join(', ');
+        showNotice(`พบอุปกรณ์แปลกปลอม ${unknown.length} เครื่อง!`);
+        setSecurityLogs(appendSecurityLog('alert', `พบอุปกรณ์แปลกปลอม: ${ips}`));
+        triggerWatchdogAlert('offline');
+      } else if (res.devices.length > 0) {
+        showNotice(`อุปกรณ์ทั้ง ${res.devices.length} เครื่องอยู่ในรายการเชื่อถือ`);
       } else if (res.note) {
         showNotice(res.note);
       }
@@ -253,7 +294,33 @@ export default function App() {
     } finally {
       setIsScanning(false);
     }
-  }, [isScanning, showNotice]);
+  }, [isScanning, trustedKeySet, showNotice]);
+
+  const handleToggleTrust = (dev: ConnectedDevice) => {
+    const key = getDeviceKey(dev);
+    const exists = trustedDevices.some((t) => t.key === key);
+    let next: TrustedDevice[];
+    if (exists) {
+      next = trustedDevices.filter((t) => t.key !== key);
+      setSecurityLogs(appendSecurityLog('warn', `ถอดสิทธิ์เชื่อถือ: ${dev.hostname ?? dev.ip}`));
+      showNotice(`ถอด ${dev.hostname ?? dev.ip} ออกจากรายการเชื่อถือ`);
+    } else {
+      next = [
+        ...trustedDevices,
+        {
+          key,
+          ip: dev.ip,
+          mac: dev.mac,
+          label: dev.hostname ?? dev.ip,
+          trustedAt: Date.now()
+        }
+      ];
+      setSecurityLogs(appendSecurityLog('info', `ยืนยันเครื่องเชื่อถือ: ${dev.hostname ?? dev.ip}`));
+      showNotice(`บันทึก ${dev.hostname ?? dev.ip} เป็นเครื่องเชื่อถือแล้ว`);
+    }
+    setTrustedDevices(next);
+    saveTrustedDevices(next);
+  };
 
   const handleToggleKeepAlive = async () => {
     if (isToggling) return;
@@ -310,22 +377,35 @@ export default function App() {
     }
   };
 
-  const handleSaveQr = (next: WifiQrConfig) => {
+  const handleSaveQr = (next: WifiQrConfig, encryptedWithPin: boolean) => {
     setQrConfig(next);
-    try {
-      localStorage.setItem(QR_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore
+    setVaultLocked(encryptedWithPin);
+    if (encryptedWithPin) {
+      try {
+        localStorage.removeItem(QR_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+      setSecurityLogs(appendSecurityLog('info', 'เข้ารหัส Wi-Fi QR Vault ด้วย AES-256-GCM'));
+      showNotice('เข้ารหัส Wi-Fi QR Vault แล้ว');
+    } else {
+      try {
+        localStorage.setItem(QR_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
     }
   };
 
   const handleClearQr = () => {
     setQrConfig(DEFAULT_QR);
+    setVaultLocked(false);
     try {
       localStorage.removeItem(QR_STORAGE_KEY);
     } catch {
       // ignore
     }
+    setSecurityLogs(appendSecurityLog('info', 'ล้างข้อมูล Wi-Fi QR Vault'));
     showNotice('ล้างข้อมูล Wi-Fi QR แล้ว');
   };
 
@@ -361,7 +441,7 @@ export default function App() {
 
   return (
     <div className="safe-area-shell mx-auto flex min-h-full max-w-md flex-col gap-2.5">
-      {/* Header (44px Apple HIG Touch Targets) */}
+      {/* Header */}
       <header className="flex items-center justify-between pt-0.5">
         <div className="flex items-center gap-2.5">
           <div
@@ -380,6 +460,24 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setBottomTab('security')}
+            aria-label="สถานะความปลอดภัย"
+            className={`hig-card flex h-11 w-11 items-center justify-center rounded-full active:scale-95 ${
+              securityAudit.status === 'alert'
+                ? 'text-[#FF3B30]'
+                : securityAudit.status === 'warning'
+                  ? 'text-[#FF9500]'
+                  : 'text-[#34C759]'
+            }`}
+          >
+            {securityAudit.status === 'safe' ? (
+              <ShieldCheck className="h-5 w-5" />
+            ) : (
+              <ShieldAlert className="h-5 w-5" />
+            )}
+          </button>
           <button
             type="button"
             onClick={() => setQrOpen(true)}
@@ -415,7 +513,7 @@ export default function App() {
         </button>
       )}
 
-      {/* Card 1: Always-On Engine (Sole Primary Solid CTA) & Live Traffic */}
+      {/* Card 1: Always-On Engine & Live Traffic */}
       <section className="hig-card rounded-[22px] p-3.5 shadow-sm">
         <div className="mb-2.5 flex items-center justify-between">
           <div>
@@ -498,7 +596,7 @@ export default function App() {
         )}
       </section>
 
-      {/* Card 2: Band & Slowness Diagnosis (Locked to Active Data SIM) */}
+      {/* Card 2: Band & Slowness Diagnosis */}
       <section className="hig-card rounded-[22px] p-3.5 shadow-sm">
         <div className="mb-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--hig-secondary)]">
@@ -563,12 +661,17 @@ export default function App() {
         </div>
       </section>
 
-      {/* Card 3: Connected Devices Scanner (Tinted Secondary Pill) */}
+      {/* Card 3: Connected Devices Scanner + Trusted Allowlist / Intruder Detection */}
       <section className="hig-card rounded-[22px] p-3.5 shadow-sm">
         <div className="mb-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--hig-secondary)]">
             <Users className="h-4 w-4 text-[var(--hig-blue)]" />
             <span>เครื่องที่เชื่อมต่อ ({scanResult ? scanResult.devices.length : '—'})</span>
+            {securityAudit.unknownDevices.length > 0 && (
+              <span className="rounded-full bg-[#FF3B30]/15 px-2 py-0.5 text-[11px] font-semibold text-[#FF3B30]">
+                แปลกปลอม {securityAudit.unknownDevices.length}
+              </span>
+            )}
           </div>
           <button
             type="button"
@@ -598,44 +701,67 @@ export default function App() {
 
         {scanResult && scanResult.devices.length > 0 ? (
           <div className="space-y-1.5">
-            {scanResult.devices.map((dev) => (
-              <div
-                key={dev.ip}
-                className="flex items-center justify-between rounded-xl bg-black/[0.03] px-3 py-2 dark:bg-white/[0.05]"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <Laptop className="h-4 w-4 shrink-0 text-[var(--hig-blue)]" />
-                  <div className="min-w-0">
-                    <div className="truncate text-[13px] font-semibold tabular-nums">
-                      {dev.hostname ?? dev.ip}
-                    </div>
-                    <div className="truncate text-[11px] text-[var(--hig-secondary)] tabular-nums">
-                      {dev.ip} • {dev.deviceHint}
-                      {dev.mac ? ` • ${dev.mac}` : ''}
+            {scanResult.devices.map((dev) => {
+              const isTrusted = trustedKeySet.has(getDeviceKey(dev));
+              return (
+                <div
+                  key={dev.ip}
+                  className={`flex items-center justify-between rounded-xl px-3 py-2 ${
+                    isTrusted
+                      ? 'bg-black/[0.03] dark:bg-white/[0.05]'
+                      : 'bg-[#FF3B30]/10 ring-1 ring-[#FF3B30]/30'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Laptop
+                      className={`h-4 w-4 shrink-0 ${
+                        isTrusted ? 'text-[var(--hig-blue)]' : 'text-[#FF3B30]'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 truncate text-[13px] font-semibold tabular-nums">
+                        <span className="truncate">{dev.hostname ?? dev.ip}</span>
+                        {!isTrusted && (
+                          <span className="shrink-0 rounded bg-[#FF3B30] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            แปลกปลอม
+                          </span>
+                        )}
+                      </div>
+                      <div className="truncate text-[11px] text-[var(--hig-secondary)] tabular-nums">
+                        {dev.ip} • {dev.deviceHint} • {dev.rttMs} ms
+                      </div>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleTrust(dev)}
+                    className={`ml-2 min-h-[32px] shrink-0 rounded-full px-2.5 text-[11px] font-semibold active:scale-95 ${
+                      isTrusted
+                        ? 'bg-[#34C759]/14 text-[#248A3D] dark:text-[#30D158]'
+                        : 'bg-[#007AFF]/14 text-[#007AFF] dark:text-[#0A84FF]'
+                    }`}
+                  >
+                    {isTrusted ? 'เชื่อถือแล้ว' : 'ยืนยันเครื่อง'}
+                  </button>
                 </div>
-                <span className="ml-2 shrink-0 rounded-full bg-[#34C759]/14 px-2 py-0.5 text-[11px] font-semibold text-[#248A3D] tabular-nums dark:text-[#30D158]">
-                  {dev.rttMs} ms
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="rounded-xl bg-black/[0.03] px-3 py-2 text-center text-[11px] text-[var(--hig-secondary)] dark:bg-white/[0.05]">
-            {scanResult?.note ?? 'กด "สแกนวง Hotspot" เพื่อค้นหา IP และชื่อเครื่องที่เกาะอยู่'}
+            {scanResult?.note ?? 'กด "สแกนวง Hotspot" เพื่อตรวจหาเครื่องที่เกาะและตรวจจับอุปกรณ์แปลกปลอม'}
           </div>
         )}
       </section>
 
-      {/* Card 4: Combined Tabbed Card (Watchdog | Speed Test) — Keeps App Strictly 1-Screen */}
+      {/* Card 4: Combined 3-Tab Card (Watchdog | Speed | Security) */}
       <section className="hig-card rounded-[22px] p-3.5 shadow-sm">
         <div className="mb-2.5 flex items-center justify-between gap-2">
-          <div className="grid grid-cols-2 rounded-xl bg-black/[0.06] p-0.5 text-[12px] dark:bg-white/[0.1]">
+          <div className="grid grid-cols-3 rounded-xl bg-black/[0.06] p-0.5 text-[12px] dark:bg-white/[0.1]">
             <button
               type="button"
               onClick={() => setBottomTab('watchdog')}
-              className={`min-h-[32px] rounded-lg px-3 font-medium transition ${
+              className={`min-h-[32px] rounded-lg px-2.5 font-medium transition ${
                 bottomTab === 'watchdog'
                   ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
                   : 'text-[var(--hig-secondary)]'
@@ -646,13 +772,31 @@ export default function App() {
             <button
               type="button"
               onClick={() => setBottomTab('speed')}
-              className={`min-h-[32px] rounded-lg px-3 font-medium transition ${
+              className={`min-h-[32px] rounded-lg px-2.5 font-medium transition ${
                 bottomTab === 'speed'
                   ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
                   : 'text-[var(--hig-secondary)]'
               }`}
             >
-              Speed Test
+              Speed
+            </button>
+            <button
+              type="button"
+              onClick={() => setBottomTab('security')}
+              className={`relative min-h-[32px] rounded-lg px-2.5 font-medium transition ${
+                bottomTab === 'security'
+                  ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
+                  : 'text-[var(--hig-secondary)]'
+              }`}
+            >
+              Security
+              {securityAudit.status !== 'safe' && (
+                <span
+                  className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${
+                    securityAudit.status === 'alert' ? 'bg-[#FF3B30]' : 'bg-[#FF9500]'
+                  }`}
+                />
+              )}
             </button>
           </div>
 
@@ -696,8 +840,21 @@ export default function App() {
             </div>
             <LatencySparkline values={pingHistory} />
           </div>
-        ) : (
+        ) : bottomTab === 'speed' ? (
           <SpeedTestPanel networkLabel={speedLabel} />
+        ) : (
+          <SecurityPanel
+            audit={securityAudit}
+            logs={securityLogs}
+            onClearLogs={() => {
+              clearSecurityLogs();
+              setSecurityLogs([]);
+            }}
+            onPasswordGenerated={() => {
+              setSecurityLogs(appendSecurityLog('info', 'สร้างรหัสผ่าน Hotspot ใหม่ (16 ตัว CSPRNG)'));
+            }}
+            onOpenHotspotSettings={() => void handleOpenSettings()}
+          />
         )}
       </section>
 
@@ -736,6 +893,10 @@ export default function App() {
         config={qrConfig}
         onSave={handleSaveQr}
         onClear={handleClearQr}
+        onVaultUnlocked={(cfg) => {
+          setQrConfig(cfg);
+          setSecurityLogs(appendSecurityLog('info', 'ปลดล็อก Wi-Fi QR Vault'));
+        }}
       />
     </div>
   );

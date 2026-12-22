@@ -1,24 +1,42 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { QrCode, Trash2, X } from 'lucide-react';
+import { Lock, QrCode, Trash2, Unlock, X } from 'lucide-react';
+import {
+  clearEncryptedQrVault,
+  hasEncryptedQrVault,
+  saveEncryptedQrVault,
+  unlockEncryptedQrVault
+} from '../services/securityMonitor';
 import type { WifiQrConfig } from '../types/router';
 
 interface WifiQrModalProps {
   open: boolean;
   onClose: () => void;
   config: WifiQrConfig;
-  onSave: (next: WifiQrConfig) => void;
+  onSave: (next: WifiQrConfig, encryptedWithPin: boolean) => void;
   onClear: () => void;
+  onVaultUnlocked: (cfg: WifiQrConfig) => void;
 }
 
 function escapeWifiField(val: string): string {
   return val.replace(/([\\;,:"])/g, '\\$1');
 }
 
-export function WifiQrModal({ open, onClose, config, onSave, onClear }: WifiQrModalProps) {
+export function WifiQrModal({
+  open,
+  onClose,
+  config,
+  onSave,
+  onClear,
+  onVaultUnlocked
+}: WifiQrModalProps) {
   const [ssid, setSsid] = useState(config.ssid);
   const [password, setPassword] = useState(config.password);
   const [encryption, setEncryption] = useState<'WPA' | 'nopass'>(config.encryption);
+  const [pin, setPin] = useState('');
+  const [usePinVault, setUsePinVault] = useState(() => hasEncryptedQrVault());
+  const [isLocked, setIsLocked] = useState(() => hasEncryptedQrVault() && !config.ssid);
+  const [pinError, setPinError] = useState<string | null>(null);
   const [dataUrl, setDataUrl] = useState<string>('');
 
   useEffect(() => {
@@ -28,7 +46,15 @@ export function WifiQrModal({ open, onClose, config, onSave, onClear }: WifiQrMo
   }, [config]);
 
   useEffect(() => {
-    if (!open || !ssid.trim()) {
+    if (open) {
+      setPin('');
+      setPinError(null);
+      setIsLocked(hasEncryptedQrVault() && !config.ssid);
+    }
+  }, [open, config.ssid]);
+
+  useEffect(() => {
+    if (!open || isLocked || !ssid.trim()) {
       setDataUrl('');
       return;
     }
@@ -40,19 +66,54 @@ export function WifiQrModal({ open, onClose, config, onSave, onClear }: WifiQrMo
     QRCode.toDataURL(payload, { width: 220, margin: 1 })
       .then((url) => setDataUrl(url))
       .catch(() => setDataUrl(''));
-  }, [open, ssid, password, encryption]);
+  }, [open, isLocked, ssid, password, encryption]);
 
   if (!open) return null;
 
-  const handleSave = () => {
-    onSave({ ssid: ssid.trim(), password, encryption });
+  const handleUnlock = async () => {
+    if (pin.length < 4) {
+      setPinError('กรอก PIN อย่างน้อย 4 หลัก');
+      return;
+    }
+    try {
+      const unlocked = await unlockEncryptedQrVault(pin);
+      setSsid(unlocked.ssid);
+      setPassword(unlocked.password);
+      setEncryption(unlocked.encryption);
+      setIsLocked(false);
+      setPinError(null);
+      onVaultUnlocked(unlocked);
+    } catch {
+      setPinError('PIN ไม่ถูกต้อง');
+    }
+  };
+
+  const handleSave = async () => {
+    const next: WifiQrConfig = { ssid: ssid.trim(), password, encryption };
+    if (usePinVault) {
+      if (pin.length < 4) {
+        setPinError('ตั้ง PIN อย่างน้อย 4 หลักเพื่อเข้ารหัส AES-256-GCM');
+        return;
+      }
+      await saveEncryptedQrVault(next, pin);
+      onSave(next, true);
+      onClose();
+      return;
+    }
+    clearEncryptedQrVault();
+    onSave(next, false);
     onClose();
   };
 
   const handleClear = () => {
+    clearEncryptedQrVault();
     setSsid('');
     setPassword('');
     setEncryption('WPA');
+    setPin('');
+    setUsePinVault(false);
+    setIsLocked(false);
+    setPinError(null);
     onClear();
   };
 
@@ -62,89 +123,173 @@ export function WifiQrModal({ open, onClose, config, onSave, onClear }: WifiQrMo
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2 text-[15px] font-semibold">
             <QrCode className="h-4 w-4 text-[var(--hig-blue)]" />
-            <span>แชร์ Wi-Fi ผ่าน QR Code</span>
+            <span>Wi-Fi QR Vault</span>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="ปิด"
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.06] dark:bg-white/[0.12]"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.06] dark:bg-white/[0.12]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mb-3 flex flex-col items-center justify-center rounded-2xl bg-white p-3">
-          {dataUrl ? (
-            <img src={dataUrl} alt="Wi-Fi QR Code" className="h-44 w-44" />
-          ) : (
-            <div className="flex h-44 w-44 items-center justify-center text-center text-[12px] text-zinc-500">
-              กรอกชื่อ Wi-Fi (SSID) ด้านล่างเพื่อสร้าง QR Code
+        {isLocked ? (
+          <div className="space-y-3 py-2">
+            <div className="flex flex-col items-center gap-2 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#007AFF]/14 text-[#007AFF]">
+                <Lock className="h-6 w-6" />
+              </div>
+              <div className="text-[14px] font-semibold">ปลดล็อก Wi-Fi QR Vault</div>
+              <div className="text-[12px] text-[var(--hig-secondary)]">
+                รหัสผ่านถูกเข้ารหัสด้วย AES-256-GCM ไว้ในเครื่อง
+              </div>
             </div>
-          )}
-        </div>
 
-        <div className="space-y-2">
-          <input
-            type="text"
-            value={ssid}
-            onChange={(e) => setSsid(e.target.value)}
-            placeholder="ชื่อ Wi-Fi (SSID)"
-            className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-3 py-2 text-[13px] outline-none focus:border-[#007AFF] dark:border-white/10 dark:bg-white/[0.06]"
-          />
-
-          <div className="grid grid-cols-2 rounded-xl bg-black/[0.06] p-1 text-[12px] dark:bg-white/[0.1]">
-            <button
-              type="button"
-              onClick={() => setEncryption('WPA')}
-              className={`rounded-lg py-1 font-medium ${
-                encryption === 'WPA' ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white' : 'text-[var(--hig-secondary)]'
-              }`}
-            >
-              WPA2 / WPA3
-            </button>
-            <button
-              type="button"
-              onClick={() => setEncryption('nopass')}
-              className={`rounded-lg py-1 font-medium ${
-                encryption === 'nopass' ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white' : 'text-[var(--hig-secondary)]'
-              }`}
-            >
-              ไม่ใส่รหัส
-            </button>
-          </div>
-
-          {encryption === 'WPA' && (
             <input
               type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="รหัสผ่าน Hotspot (เก็บเฉพาะในเครื่อง)"
-              className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-3 py-2 text-[13px] outline-none focus:border-[#007AFF] dark:border-white/10 dark:bg-white/[0.06]"
+              inputMode="numeric"
+              maxLength={8}
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              placeholder="กรอก PIN (4-8 หลัก)"
+              className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-3 py-2.5 text-center text-[15px] tracking-widest outline-none focus:border-[#007AFF] dark:border-white/10 dark:bg-white/[0.06]"
             />
-          )}
 
-          <div className="flex gap-2">
-            {(ssid || password) && (
+            {pinError && (
+              <div className="text-center text-[12px] font-medium text-[#FF3B30]">{pinError}</div>
+            )}
+
+            <div className="flex gap-2">
               <button
                 type="button"
                 onClick={handleClear}
-                aria-label="ล้างค่าที่บันทึก"
-                className="flex items-center justify-center gap-1 rounded-2xl bg-[#FF3B30]/12 px-3.5 py-2.5 text-[13px] font-semibold text-[#FF3B30] active:scale-[0.98]"
+                className="rounded-2xl bg-[#FF3B30]/12 px-3.5 py-2.5 text-[13px] font-semibold text-[#FF3B30]"
               >
-                <Trash2 className="h-4 w-4" />
-                <span>ล้างค่า</span>
+                ล้าง Vault
               </button>
-            )}
-            <button
-              type="button"
-              onClick={handleSave}
-              className="flex-1 rounded-2xl bg-[#007AFF] py-2.5 text-[14px] font-semibold text-white active:scale-[0.98]"
-            >
-              บันทึกค่าไว้ในเครื่อง
-            </button>
+              <button
+                type="button"
+                onClick={() => void handleUnlock()}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#007AFF] py-2.5 text-[14px] font-semibold text-white"
+              >
+                <Unlock className="h-4 w-4" />
+                <span>ปลดล็อก</span>
+              </button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <>
+            <div className="mb-3 flex flex-col items-center justify-center rounded-2xl bg-white p-3">
+              {dataUrl ? (
+                <img src={dataUrl} alt="Wi-Fi QR Code" className="h-40 w-40" />
+              ) : (
+                <div className="flex h-40 w-40 items-center justify-center text-center text-[12px] text-zinc-500">
+                  กรอกชื่อ Wi-Fi (SSID) ด้านล่างเพื่อสร้าง QR Code
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <input
+                type="text"
+                value={ssid}
+                onChange={(e) => setSsid(e.target.value)}
+                placeholder="ชื่อ Wi-Fi (SSID)"
+                className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-3 py-2 text-[13px] outline-none focus:border-[#007AFF] dark:border-white/10 dark:bg-white/[0.06]"
+              />
+
+              <div className="grid grid-cols-2 rounded-xl bg-black/[0.06] p-1 text-[12px] dark:bg-white/[0.1]">
+                <button
+                  type="button"
+                  onClick={() => setEncryption('WPA')}
+                  className={`rounded-lg py-1 font-medium ${
+                    encryption === 'WPA'
+                      ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
+                      : 'text-[var(--hig-secondary)]'
+                  }`}
+                >
+                  WPA2 / WPA3
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEncryption('nopass')}
+                  className={`rounded-lg py-1 font-medium ${
+                    encryption === 'nopass'
+                      ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
+                      : 'text-[var(--hig-secondary)]'
+                  }`}
+                >
+                  ไม่ใส่รหัส
+                </button>
+              </div>
+
+              {encryption === 'WPA' && (
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="รหัสผ่าน Hotspot"
+                  className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-3 py-2 text-[13px] outline-none focus:border-[#007AFF] dark:border-white/10 dark:bg-white/[0.06]"
+                />
+              )}
+
+              <label className="flex items-center justify-between rounded-xl bg-black/[0.03] px-3 py-2 text-[12px] dark:bg-white/[0.05]">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <Lock className="h-3.5 w-3.5 text-[var(--hig-blue)]" />
+                  <span>เข้ารหัสด้วย PIN (AES-256-GCM)</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={usePinVault}
+                  onChange={(e) => {
+                    setUsePinVault(e.target.checked);
+                    setPinError(null);
+                  }}
+                  className="h-4 w-4 accent-[#007AFF]"
+                />
+              </label>
+
+              {usePinVault && (
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={8}
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value)}
+                  placeholder="ตั้ง PIN 4-8 หลักสำหรับล็อก Vault"
+                  className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-3 py-2 text-[13px] outline-none focus:border-[#007AFF] dark:border-white/10 dark:bg-white/[0.06]"
+                />
+              )}
+
+              {pinError && (
+                <div className="text-center text-[11px] font-medium text-[#FF3B30]">{pinError}</div>
+              )}
+
+              <div className="flex gap-2">
+                {(ssid || password || hasEncryptedQrVault()) && (
+                  <button
+                    type="button"
+                    onClick={handleClear}
+                    aria-label="ล้างค่าที่บันทึก"
+                    className="flex items-center justify-center gap-1 rounded-2xl bg-[#FF3B30]/12 px-3.5 py-2.5 text-[13px] font-semibold text-[#FF3B30] active:scale-[0.98]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>ล้าง</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleSave()}
+                  className="flex-1 rounded-2xl bg-[#007AFF] py-2.5 text-[14px] font-semibold text-white active:scale-[0.98]"
+                >
+                  {usePinVault ? 'เข้ารหัสและบันทึก' : 'บันทึกไว้ในเครื่อง'}
+                </button>
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
