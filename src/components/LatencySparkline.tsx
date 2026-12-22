@@ -6,8 +6,8 @@ export function LatencySparkline({ values }: LatencySparklineProps) {
   const valid = values.filter((v): v is number => v !== null);
   if (valid.length < 2) {
     return (
-      <div className="flex h-9 items-center justify-center rounded-xl bg-black/[0.03] text-[11px] text-[var(--hig-secondary)] dark:bg-white/[0.05]">
-        กำลังเก็บค่า Ping เพื่อแสดงแนวโน้ม...
+      <div className="flex h-10 items-center justify-center rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)] font-mono text-[11px] text-[var(--v-muted)]">
+        Collecting ping samples...
       </div>
     );
   }
@@ -30,14 +30,15 @@ export function LatencySparkline({ values }: LatencySparklineProps) {
     .join(' ');
 
   const latest = valid[valid.length - 1];
-  const color = latest >= 250 ? '#FF9500' : latest >= 120 ? '#007AFF' : '#34C759';
+  const color = latest >= 250 ? '#f5a623' : latest >= 120 ? '#0070f3' : '#10b981';
 
   return (
-    <div className="rounded-xl bg-black/[0.03] px-2.5 py-1.5 dark:bg-white/[0.05]">
+    <div className="rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)] px-2.5 py-2">
       <svg viewBox={`0 0 ${width} ${height}`} className="h-8 w-full overflow-visible" aria-label="Ping sparkline">
-        <path d={path} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        {points.map((p, i) => (p.failed ? <circle key={i} cx={p.x} cy={p.y} r="2.5" fill="#FF3B30" /> : null))}
-        <circle cx={points[points.length - 1].x} cy={points[points.length - 1].y} r="3" fill={color} />
+        <line x1="0" y1={height / 2} x2={width} y2={height / 2} stroke="var(--v-border-strong)" strokeWidth="0.75" strokeDasharray="3 3" />
+        <path d={path} fill="none" stroke={color} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+        {points.map((p, i) => (p.failed ? <circle key={i} cx={p.x} cy={p.y} r="2.5" fill="#ff453a" /> : null))}
+        <circle cx={points[points.length - 1].x} cy={points[points.length - 1].y} r="2.75" fill={color} />
       </svg>
     </div>
   );

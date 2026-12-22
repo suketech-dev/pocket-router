@@ -4,28 +4,36 @@
 
 :root {
   color-scheme: light dark;
-  --hig-bg: #f2f2f7;
-  --hig-card: rgba(255, 255, 255, 0.88);
-  --hig-separator: rgba(60, 60, 67, 0.12);
-  --hig-label: #000000;
-  --hig-secondary: rgba(60, 60, 67, 0.72);
-  --hig-blue: #007aff;
-  --hig-green: #34c759;
-  --hig-orange: #ff9500;
-  --hig-red: #ff3b30;
+  --v-bg: #fafafa;
+  --v-surface: #ffffff;
+  --v-surface-2: #f4f4f5;
+  --v-border: #e4e4e7;
+  --v-border-strong: #d4d4d8;
+  --v-fg: #0a0a0a;
+  --v-muted: #52525b;
+  --v-accent: #0a0a0a;
+  --v-accent-fg: #ffffff;
+  --v-blue: #0070f3;
+  --v-green: #0b875b;
+  --v-amber: #a35a00;
+  --v-red: #cb2431;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --hig-bg: #000000;
-    --hig-card: rgba(28, 28, 30, 0.92);
-    --hig-separator: rgba(84, 84, 88, 0.36);
-    --hig-label: #ffffff;
-    --hig-secondary: rgba(235, 235, 245, 0.68);
-    --hig-blue: #0a84ff;
-    --hig-green: #30d158;
-    --hig-orange: #ff9f0a;
-    --hig-red: #ff453a;
+    --v-bg: #000000;
+    --v-surface: #0a0a0a;
+    --v-surface-2: #141414;
+    --v-border: #242424;
+    --v-border-strong: #363636;
+    --v-fg: #ededed;
+    --v-muted: #a1a1aa;
+    --v-accent: #ededed;
+    --v-accent-fg: #000000;
+    --v-blue: #3291ff;
+    --v-green: #30d158;
+    --v-amber: #f5a623;
+    --v-red: #ff6166;
   }
 }
 
@@ -33,20 +41,44 @@ html,
 body,
 #root {
   min-height: 100%;
-  background-color: var(--hig-bg);
-  color: var(--hig-label);
+  background-color: var(--v-bg);
+  color: var(--v-fg);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-.hig-card {
-  background-color: var(--hig-card);
-  border: 0.5px solid var(--hig-separator);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+.geist-card {
+  background-color: var(--v-surface);
+  border: 1px solid var(--v-border);
+}
+
+.geist-btn-secondary {
+  background-color: var(--v-surface);
+  border: 1px solid var(--v-border);
+  color: var(--v-fg);
+  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+.geist-btn-secondary:active {
+  background-color: var(--v-surface-2);
+  border-color: var(--v-border-strong);
+  transform: scale(0.98);
+}
+
+.geist-btn-primary {
+  background-color: var(--v-accent);
+  color: var(--v-accent-fg);
+  border: 1px solid var(--v-accent);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.geist-btn-primary:active {
+  opacity: 0.85;
+  transform: scale(0.98);
 }
 
 .safe-area-shell {
   padding-top: max(12px, env(safe-area-inset-top));
   padding-bottom: max(16px, env(safe-area-inset-bottom));
-  padding-left: max(16px, env(safe-area-inset-left));
-  padding-right: max(16px, env(safe-area-inset-right));
+  padding-left: max(14px, env(safe-area-inset-left));
+  padding-right: max(14px, env(safe-area-inset-right));
 }

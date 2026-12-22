@@ -183,25 +183,25 @@ export function WifiQrModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label="Wi-Fi QR Vault"
-        className="hig-card w-full max-w-sm rounded-[26px] p-4 shadow-xl"
+        className="geist-card w-full max-w-sm rounded-lg p-4 shadow-2xl"
       >
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-[15px] font-semibold">
-            <QrCode className="h-4 w-4 text-[var(--hig-blue)]" />
+        <div className="mb-3 flex items-center justify-between border-b border-[var(--v-border)] pb-2.5">
+          <div className="flex items-center gap-2 text-[14px] font-semibold tracking-tight">
+            <QrCode className="h-4 w-4 text-[var(--v-fg)]" />
             <span>Wi-Fi QR Vault</span>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="ปิด"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-black/[0.06] active:scale-95 dark:bg-white/[0.12]"
+            className="geist-btn-secondary flex h-11 w-11 items-center justify-center rounded-md"
           >
             <X className="h-4 w-4" />
           </button>
@@ -216,12 +216,12 @@ export function WifiQrModal({
             className="space-y-3 py-2"
           >
             <div className="flex flex-col items-center gap-2 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#007AFF]/14 text-[#007AFF]">
-                <Lock className="h-6 w-6" />
+              <div className="flex h-11 w-11 items-center justify-center rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)] text-[var(--v-fg)]">
+                <Lock className="h-5 w-5" />
               </div>
-              <div className="text-[14px] font-semibold">ปลดล็อก Wi-Fi QR Vault</div>
-              <div className="text-[12px] text-[var(--hig-secondary)]">
-                รหัสผ่านถูกเข้ารหัสด้วย AES-256-GCM ไว้ในเครื่อง
+              <div className="text-[14px] font-semibold tracking-tight">ปลดล็อก Wi-Fi QR Vault</div>
+              <div className="font-mono text-[11px] text-[var(--v-muted)]">
+                AES-256-GCM • PBKDF2 120k SHA-256
               </div>
             </div>
 
@@ -234,14 +234,11 @@ export function WifiQrModal({
               disabled={lockoutSec > 0}
               placeholder="กรอก PIN (4-8 หลัก)"
               aria-label="PIN ปลดล็อก Wi-Fi QR Vault"
-              className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-3 py-2.5 text-center text-[15px] tracking-widest outline-none focus:border-[#007AFF] disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.06]"
+              className="w-full rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2.5 text-center font-mono text-[15px] tracking-widest outline-none focus:border-[var(--v-fg)] disabled:opacity-50"
             />
 
             {pinError && (
-              <div
-                role="alert"
-                className="text-center text-[12px] font-medium text-[#D70015] dark:text-[#FF453A]"
-              >
+              <div role="alert" className="text-center text-[12px] font-medium text-[var(--v-red)]">
                 {pinError}
               </div>
             )}
@@ -249,7 +246,7 @@ export function WifiQrModal({
             <button
               type="submit"
               disabled={lockoutSec > 0}
-              className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl bg-[#007AFF] py-2.5 text-[14px] font-semibold text-white active:scale-[0.98] disabled:opacity-50"
+              className="geist-btn-primary flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md text-[13px] font-medium disabled:opacity-50"
             >
               <Unlock className="h-4 w-4" />
               <span>{lockoutSec > 0 ? `รอปลดล็อก (${lockoutSec}s)` : 'ปลดล็อก'}</span>
@@ -258,10 +255,10 @@ export function WifiQrModal({
             <button
               type="button"
               onClick={handleClear}
-              className={`flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-xl text-[12px] font-medium active:scale-[0.98] ${
+              className={`flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-md text-[12px] font-medium ${
                 confirmClear
-                  ? 'bg-[#FF3B30]/14 font-semibold text-[#D70015] dark:text-[#FF453A]'
-                  : 'text-[var(--hig-secondary)]'
+                  ? 'border border-[var(--v-red)]/35 bg-[var(--v-red)]/10 text-[var(--v-red)]'
+                  : 'text-[var(--v-muted)]'
               }`}
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -270,7 +267,7 @@ export function WifiQrModal({
           </form>
         ) : (
           <>
-            <div className="mb-3 flex flex-col items-center justify-center rounded-2xl bg-white p-3">
+            <div className="mb-3 flex flex-col items-center justify-center rounded-md border border-[var(--v-border)] bg-white p-3">
               {dataUrl ? (
                 <img src={dataUrl} alt="Wi-Fi QR Code" className="h-40 w-40" />
               ) : (
@@ -280,30 +277,30 @@ export function WifiQrModal({
               )}
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <input
                 type="text"
                 value={ssid}
                 onChange={(e) => setSsid(e.target.value)}
                 placeholder="ชื่อ Wi-Fi (SSID)"
                 aria-label="ชื่อ Wi-Fi (SSID)"
-                className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-3 py-2 text-[13px] outline-none focus:border-[#007AFF] dark:border-white/10 dark:bg-white/[0.06]"
+                className="w-full rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2 text-[13px] outline-none focus:border-[var(--v-fg)]"
               />
 
               <div
                 role="tablist"
                 aria-label="ประเภทการเข้ารหัส Wi-Fi"
-                className="grid grid-cols-2 rounded-xl bg-black/[0.06] p-1 text-[12px] dark:bg-white/[0.1]"
+                className="grid grid-cols-2 border-b border-[var(--v-border)] text-[12px]"
               >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={encryption === 'WPA'}
                   onClick={() => setEncryption('WPA')}
-                  className={`min-h-[36px] rounded-lg font-medium transition ${
+                  className={`min-h-[36px] border-b-2 font-medium transition ${
                     encryption === 'WPA'
-                      ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
-                      : 'text-[var(--hig-secondary)]'
+                      ? 'border-[var(--v-fg)] text-[var(--v-fg)]'
+                      : 'border-transparent text-[var(--v-muted)]'
                   }`}
                 >
                   WPA2 / WPA3
@@ -313,10 +310,10 @@ export function WifiQrModal({
                   role="tab"
                   aria-selected={encryption === 'nopass'}
                   onClick={() => setEncryption('nopass')}
-                  className={`min-h-[36px] rounded-lg font-medium transition ${
+                  className={`min-h-[36px] border-b-2 font-medium transition ${
                     encryption === 'nopass'
-                      ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
-                      : 'text-[var(--hig-secondary)]'
+                      ? 'border-[var(--v-fg)] text-[var(--v-fg)]'
+                      : 'border-transparent text-[var(--v-muted)]'
                   }`}
                 >
                   ไม่ใส่รหัส
@@ -331,22 +328,22 @@ export function WifiQrModal({
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="รหัสผ่าน Hotspot"
                     aria-label="รหัสผ่าน Hotspot"
-                    className="w-full rounded-xl border border-black/10 bg-black/[0.03] py-2 pl-3 pr-11 text-[13px] outline-none focus:border-[#007AFF] dark:border-white/10 dark:bg-white/[0.06]"
+                    className="w-full rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)] py-2 pl-3 pr-11 font-mono text-[13px] outline-none focus:border-[var(--v-fg)]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
-                    className="absolute right-0.5 flex h-10 w-10 items-center justify-center rounded-lg text-[var(--hig-secondary)] active:scale-95"
+                    className="absolute right-0.5 flex h-10 w-10 items-center justify-center rounded-md text-[var(--v-muted)]"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
               )}
 
-              <label className="flex min-h-[40px] cursor-pointer items-center justify-between rounded-xl bg-black/[0.03] px-3 py-2 text-[12px] dark:bg-white/[0.05]">
+              <label className="flex min-h-[40px] cursor-pointer items-center justify-between rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2 text-[12px]">
                 <span className="flex items-center gap-1.5 font-medium">
-                  <Lock className="h-3.5 w-3.5 text-[var(--hig-blue)]" />
+                  <Lock className="h-3.5 w-3.5 text-[var(--v-fg)]" />
                   <span>เข้ารหัสด้วย PIN (AES-256-GCM)</span>
                 </span>
                 <input
@@ -356,7 +353,7 @@ export function WifiQrModal({
                     setUsePinVault(e.target.checked);
                     setPinError(null);
                   }}
-                  className="h-4 w-4 accent-[#007AFF]"
+                  className="h-4 w-4 accent-[var(--v-blue)]"
                 />
               </label>
 
@@ -369,15 +366,12 @@ export function WifiQrModal({
                   onChange={(e) => setPin(e.target.value)}
                   placeholder="ตั้ง PIN (แนะนำ 6-8 หลัก)"
                   aria-label="ตั้ง PIN เข้ารหัส Vault"
-                  className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-3 py-2 text-[13px] outline-none focus:border-[#007AFF] dark:border-white/10 dark:bg-white/[0.06]"
+                  className="w-full rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2 font-mono text-[13px] outline-none focus:border-[var(--v-fg)]"
                 />
               )}
 
               {pinError && (
-                <div
-                  role="alert"
-                  className="text-center text-[11px] font-medium text-[#D70015] dark:text-[#FF453A]"
-                >
+                <div role="alert" className="text-center text-[11px] font-medium text-[var(--v-red)]">
                   {pinError}
                 </div>
               )}
@@ -388,7 +382,7 @@ export function WifiQrModal({
                     type="button"
                     onClick={handleClear}
                     aria-label="ล้างค่าที่บันทึก"
-                    className="flex min-h-[44px] items-center justify-center gap-1 rounded-2xl bg-[#FF3B30]/12 px-3.5 text-[13px] font-semibold text-[#D70015] active:scale-[0.98] dark:text-[#FF453A]"
+                    className="flex min-h-[44px] items-center justify-center gap-1 rounded-md border border-[var(--v-red)]/35 bg-[var(--v-red)]/10 px-3.5 text-[12px] font-medium text-[var(--v-red)]"
                   >
                     <Trash2 className="h-4 w-4" />
                     <span>{confirmClear ? 'ยืนยันล้าง?' : 'ล้าง'}</span>
@@ -397,7 +391,7 @@ export function WifiQrModal({
                 <button
                   type="button"
                   onClick={() => void handleSave()}
-                  className="min-h-[44px] flex-1 rounded-2xl bg-[#007AFF] text-[14px] font-semibold text-white active:scale-[0.98]"
+                  className="geist-btn-primary min-h-[44px] flex-1 rounded-md text-[13px] font-medium"
                 >
                   {usePinVault ? 'เข้ารหัสและบันทึก' : 'บันทึกไว้ในเครื่อง'}
                 </button>

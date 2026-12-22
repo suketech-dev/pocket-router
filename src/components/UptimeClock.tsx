@@ -14,10 +14,6 @@ function formatUptime(startedAt: number | null, now: number): string {
   return `${h}:${m}:${s}`;
 }
 
-/**
- * Isolated 1-second uptime ticker so the rest of the dashboard never re-renders
- * every second (and runs zero intervals when Standby).
- */
 export function UptimeClock({ active, startedAt }: UptimeClockProps) {
   const [now, setNow] = useState(() => Date.now());
 
@@ -29,7 +25,7 @@ export function UptimeClock({ active, startedAt }: UptimeClockProps) {
   }, [active, startedAt]);
 
   return (
-    <div className="mt-0.5 text-[22px] font-semibold tracking-tight tabular-nums">
+    <div className="mt-0.5 font-mono text-[22px] font-semibold tracking-tight tabular-nums text-[var(--v-fg)]">
       {active ? formatUptime(startedAt, now) : 'Standby'}
     </div>
   );
