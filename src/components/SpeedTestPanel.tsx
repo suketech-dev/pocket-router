@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Gauge, Play, Trash2 } from 'lucide-react';
+import { Play, Trash2 } from 'lucide-react';
 import {
   clearSpeedHistory,
   loadSpeedHistory,
@@ -8,14 +8,17 @@ import {
   type SpeedTestRecord
 } from '../services/speedTest';
 
-interface SpeedTestCardProps {
+interface SpeedTestPanelProps {
   networkLabel: string;
 }
 
-export function SpeedTestCard({ networkLabel }: SpeedTestCardProps) {
+/**
+ * Compact embedded Speed Test view used inside the Watchdog | Speed Test tabbed card.
+ */
+export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
   const [history, setHistory] = useState<SpeedTestRecord[]>(loadSpeedHistory);
   const [running, setRunning] = useState(false);
-  const [stage, setStage] = useState<string>('');
+  const [stage, setStage] = useState('');
 
   const latest = history[0] ?? null;
 
@@ -38,49 +41,53 @@ export function SpeedTestCard({ networkLabel }: SpeedTestCardProps) {
   };
 
   return (
-    <section className="hig-card rounded-[22px] p-4 shadow-sm">
-      <div className="mb-2.5 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--hig-secondary)]">
-          <Gauge className="h-4 w-4 text-[var(--hig-blue)]" />
-          <span>ทดสอบความเร็ว & Jitter</span>
-        </div>
-
+    <div>
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <span className="truncate text-[11px] text-[var(--hig-secondary)]">
+          ทดสอบผ่าน {networkLabel}
+        </span>
         <button
           type="button"
           onClick={() => void handleRun()}
           disabled={running}
-          className="inline-flex items-center gap-1 rounded-full bg-[#007AFF] px-3 py-1 text-[11px] font-semibold text-white active:scale-95 disabled:opacity-60"
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#007AFF]/14 px-3.5 text-[12px] font-semibold text-[#007AFF] active:scale-95 disabled:opacity-60 dark:bg-[#0A84FF]/18 dark:text-[#0A84FF]"
         >
-          <Play className={`h-3 w-3 ${running ? 'animate-pulse' : ''}`} />
+          <Play className={`h-3.5 w-3.5 ${running ? 'animate-pulse' : ''}`} />
           <span>{running ? 'กำลังวัด...' : 'วัดสปีด (2 MB)'}</span>
         </button>
       </div>
 
       {running && stage && (
-        <div className="mb-2.5 rounded-xl bg-[#007AFF]/10 px-3 py-2 text-center text-[11px] font-medium text-[#007AFF] dark:text-[#0A84FF]">
+        <div className="mb-2 rounded-xl bg-[#007AFF]/10 px-3 py-1.5 text-center text-[11px] font-medium text-[#007AFF] dark:text-[#0A84FF]">
           {stage}
+        </div>
+      )}
+
+      {latest?.error && !running && (
+        <div className="mb-2 rounded-xl bg-[#FF9500]/14 px-3 py-1.5 text-[11px] text-[#B25000] dark:text-[#FF9F0A]">
+          {latest.error}
         </div>
       )}
 
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
-          <div className="text-[10px] text-[var(--hig-secondary)]">Download</div>
+          <div className="text-[11px] text-[var(--hig-secondary)]">Download</div>
           <div className="mt-0.5 text-[14px] font-semibold tabular-nums">
             {latest?.downloadMbps != null ? `${latest.downloadMbps}` : '--'}
-            <span className="ml-0.5 text-[10px] font-normal text-[var(--hig-secondary)]">Mbps</span>
+            <span className="ml-0.5 text-[11px] font-normal text-[var(--hig-secondary)]">Mbps</span>
           </div>
         </div>
 
         <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
-          <div className="text-[10px] text-[var(--hig-secondary)]">Jitter</div>
+          <div className="text-[11px] text-[var(--hig-secondary)]">Jitter</div>
           <div className="mt-0.5 text-[14px] font-semibold tabular-nums">
             {latest?.jitterMs != null ? `${latest.jitterMs}` : '--'}
-            <span className="ml-0.5 text-[10px] font-normal text-[var(--hig-secondary)]">ms</span>
+            <span className="ml-0.5 text-[11px] font-normal text-[var(--hig-secondary)]">ms</span>
           </div>
         </div>
 
         <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
-          <div className="text-[10px] text-[var(--hig-secondary)]">Packet Loss</div>
+          <div className="text-[11px] text-[var(--hig-secondary)]">Loss</div>
           <div className="mt-0.5 text-[14px] font-semibold tabular-nums">
             {latest ? `${latest.packetLossPct}%` : '--'}
           </div>
@@ -89,18 +96,18 @@ export function SpeedTestCard({ networkLabel }: SpeedTestCardProps) {
 
       {history.length > 0 && (
         <div className="mt-2.5 space-y-1">
-          <div className="flex items-center justify-between text-[10px] text-[var(--hig-secondary)]">
-            <span>ประวัติล่าสุด (เปรียบเทียบจุดวาง/ย่านคลื่น)</span>
+          <div className="flex items-center justify-between text-[11px] text-[var(--hig-secondary)]">
+            <span>ประวัติล่าสุด</span>
             <button
               type="button"
               onClick={handleClear}
-              className="inline-flex items-center gap-0.5 text-[#FF3B30]"
+              className="inline-flex min-h-[32px] items-center gap-1 px-1.5 text-[#FF3B30]"
             >
-              <Trash2 className="h-3 w-3" />
+              <Trash2 className="h-3.5 w-3.5" />
               <span>ล้าง</span>
             </button>
           </div>
-          {history.slice(0, 3).map((item) => (
+          {history.slice(0, 2).map((item) => (
             <div
               key={item.id}
               className="flex items-center justify-between rounded-lg bg-black/[0.025] px-2.5 py-1.5 text-[11px] dark:bg-white/[0.04]"
@@ -120,6 +127,6 @@ export function SpeedTestCard({ networkLabel }: SpeedTestCardProps) {
           ))}
         </div>
       )}
-    </section>
+    </div>
   );
 }

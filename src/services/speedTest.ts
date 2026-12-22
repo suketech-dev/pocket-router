@@ -6,6 +6,7 @@ export interface SpeedTestRecord {
   jitterMs: number | null;
   packetLossPct: number;
   networkLabel: string;
+  error?: string;
 }
 
 const HISTORY_KEY = 'pocket_router_speed_history_v1';
@@ -59,7 +60,10 @@ async function singlePing(timeoutMs = 2500): Promise<number | null> {
   }
 }
 
-async function measureDownloadMbps(bytes = 2_000_000, timeoutMs = 8000): Promise<number | null> {
+async function measureDownloadMbps(
+  bytes = 2_000_000,
+  timeoutMs = 8000
+): Promise<{ mbps: number | null; error?: string }> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   const start = performance.now();
@@ -69,21 +73,23 @@ async function measureDownloadMbps(bytes = 2_000_000, timeoutMs = 8000): Promise
       cache: 'no-store',
       signal: controller.signal
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      return { mbps: null, error: `เซิร์ฟเวอร์ทดสอบตอบกลับ HTTP ${res.status}` };
+    }
     const buf = await res.arrayBuffer();
     const elapsedSec = Math.max(0.05, (performance.now() - start) / 1000);
     const bits = buf.byteLength * 8;
-    return Number((bits / elapsedSec / 1_000_000).toFixed(1));
-  } catch {
-    return null;
+    return { mbps: Number((bits / elapsedSec / 1_000_000).toFixed(1)) };
+  } catch (err) {
+    const msg = err instanceof Error && err.name === 'AbortError'
+      ? 'หมดเวลาเชื่อมต่อ Cloudflare (8 วิ)'
+      : 'ไม่สามารถเชื่อมต่อ Cloudflare Speed Test';
+    return { mbps: null, error: msg };
   } finally {
     window.clearTimeout(timer);
   }
 }
 
-/**
- * Runs a lightweight 5-ping jitter/loss test + 2 MB download burst test.
- */
 export async function runQuickSpeedTest(
   networkLabel: string,
   onStage?: (stage: string) => void
@@ -112,15 +118,16 @@ export async function runQuickSpeedTest(
   const packetLossPct = Math.round((lost / 5) * 100);
 
   onStage?.('วัดความเร็ว Download (2 MB)...');
-  const downloadMbps = await measureDownloadMbps(2_000_000);
+  const dl = await measureDownloadMbps(2_000_000);
 
   return {
     id: `${Date.now()}`,
     testedAt: Date.now(),
-    downloadMbps,
+    downloadMbps: dl.mbps,
     avgPingMs,
     jitterMs,
     packetLossPct,
-    networkLabel
+    networkLabel,
+    error: dl.error
   };
 }

@@ -25,7 +25,8 @@ import { probeInternetHealth } from './services/internetProbe';
 import { triggerWatchdogAlert } from './services/alertChime';
 import { LatencySparkline } from './components/LatencySparkline';
 import { WifiQrModal } from './components/WifiQrModal';
-import { SpeedTestCard } from './components/SpeedTestCard';
+import { SpeedTestPanel } from './components/SpeedTestPanel';
+import { UptimeClock } from './components/UptimeClock';
 import type {
   ConnectedDevicesResult,
   PermissionStatusResult,
@@ -34,18 +35,49 @@ import type {
   WifiQrConfig
 } from './types/router';
 
-const APP_VERSION = 'v2.2';
+const APP_VERSION = 'v2.3';
 const POLL_MS = 2500;
 const PROBE_EVERY_TICKS = 2;
 const MAX_PING_POINTS = 18;
 const QR_STORAGE_KEY = 'pocket_router_wifi_qr_v1';
-const CAP_OPTIONS_MB = [0, 1024, 2048, 5120] as const; // Off, 1GB, 2GB, 5GB
+const PREFS_STORAGE_KEY = 'pocket_router_prefs_v1';
+const CAP_OPTIONS_MB = [0, 1024, 2048, 5120] as const;
 
 const DEFAULT_QR: WifiQrConfig = {
   ssid: '',
   password: '',
   encryption: 'WPA'
 };
+
+interface RouterPrefs {
+  dataCapMb: number;
+  alertEnabled: boolean;
+}
+
+function loadPrefs(): RouterPrefs {
+  try {
+    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+    if (!raw) return { dataCapMb: 0, alertEnabled: false };
+    const parsed = JSON.parse(raw) as Partial<RouterPrefs>;
+    const cap = typeof parsed.dataCapMb === 'number' && CAP_OPTIONS_MB.includes(parsed.dataCapMb as (typeof CAP_OPTIONS_MB)[number])
+      ? parsed.dataCapMb
+      : 0;
+    return {
+      dataCapMb: cap,
+      alertEnabled: Boolean(parsed.alertEnabled)
+    };
+  } catch {
+    return { dataCapMb: 0, alertEnabled: false };
+  }
+}
+
+function savePrefs(prefs: RouterPrefs): void {
+  try {
+    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function loadQrConfig(): WifiQrConfig {
   try {
@@ -75,16 +107,8 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1_048_576).toFixed(1)} MB`;
 }
 
-function formatUptime(startedAt: number | null, now: number): string {
-  if (!startedAt) return '00:00:00';
-  const totalSec = Math.max(0, Math.floor((now - startedAt) / 1000));
-  const h = Math.floor(totalSec / 3600).toString().padStart(2, '0');
-  const m = Math.floor((totalSec % 3600) / 60).toString().padStart(2, '0');
-  const s = (totalSec % 60).toString().padStart(2, '0');
-  return `${h}:${m}:${s}`;
-}
-
 export default function App() {
+  const initialPrefs = useMemo(loadPrefs, []);
   const [snapshot, setSnapshot] = useState<RouterSnapshot | null>(null);
   const [permissions, setPermissions] = useState<PermissionStatusResult | null>(null);
   const [probe, setProbe] = useState<ProbeResult>({
@@ -96,19 +120,20 @@ export default function App() {
   const [rxRate, setRxRate] = useState(0);
   const [txRate, setTxRate] = useState(0);
   const [sessionBase, setSessionBase] = useState<{ rx: number; tx: number } | null>(null);
-  const [dataCapMb, setDataCapMb] = useState<number>(0);
-  const [alertEnabled, setAlertEnabled] = useState(false);
+  const [dataCapMb, setDataCapMb] = useState<number>(initialPrefs.dataCapMb);
+  const [alertEnabled, setAlertEnabled] = useState<boolean>(initialPrefs.alertEnabled);
+  const [bottomTab, setBottomTab] = useState<'watchdog' | 'speed'>('watchdog');
   const [scanResult, setScanResult] = useState<ConnectedDevicesResult | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [qrConfig, setQrConfig] = useState<WifiQrConfig>(loadQrConfig);
-  const [nowTick, setNowTick] = useState(Date.now());
   const [notice, setNotice] = useState<string | null>(null);
 
   const prevSampleRef = useRef<{ rx: number; tx: number; ts: number } | null>(null);
   const lastAlertAtRef = useRef(0);
+  const capWarnedRef = useRef(false);
   const tickRef = useRef(0);
   const inFlightRef = useRef(false);
 
@@ -118,6 +143,10 @@ export default function App() {
       setNotice((prev) => (prev === msg ? null : prev));
     }, 3500);
   }, []);
+
+  useEffect(() => {
+    savePrefs({ dataCapMb, alertEnabled });
+  }, [dataCapMb, alertEnabled]);
 
   const refresh = useCallback(async (forceProbe = false) => {
     if (inFlightRef.current) return;
@@ -136,17 +165,13 @@ export default function App() {
       if (snapRes.status === 'fulfilled') {
         const snap = snapRes.value;
         setSnapshot(snap);
-        setNowTick(Date.now());
-
         setSessionBase((prev) => prev ?? { rx: snap.totalRxBytes, tx: snap.totalTxBytes });
 
         const prev = prevSampleRef.current;
         if (prev && snap.timestamp > prev.ts) {
           const dtSec = (snap.timestamp - prev.ts) / 1000;
-          const dRx = Math.max(0, snap.totalRxBytes - prev.rx);
-          const dTx = Math.max(0, snap.totalTxBytes - prev.tx);
-          setRxRate(dRx / dtSec);
-          setTxRate(dTx / dtSec);
+          setRxRate(Math.max(0, snap.totalRxBytes - prev.rx) / dtSec);
+          setTxRate(Math.max(0, snap.totalTxBytes - prev.tx) / dtSec);
         }
         prevSampleRef.current = { rx: snap.totalRxBytes, tx: snap.totalTxBytes, ts: snap.timestamp };
       } else {
@@ -172,6 +197,46 @@ export default function App() {
     }
   }, [alertEnabled, showNotice]);
 
+  useEffect(() => {
+    const init = async () => {
+      try {
+        const perm = await PocketRouter.checkPermissions();
+        setPermissions(perm);
+      } catch {
+        setPermissions(null);
+      }
+      await refresh(true);
+    };
+    void init();
+
+    const poll = window.setInterval(() => {
+      if (!document.hidden) void refresh(false);
+    }, POLL_MS);
+
+    return () => window.clearInterval(poll);
+  }, [refresh]);
+
+  const sessionTotalBytes = useMemo(() => {
+    if (!snapshot || !sessionBase) return 0;
+    return Math.max(0, snapshot.totalRxBytes - sessionBase.rx) +
+      Math.max(0, snapshot.totalTxBytes - sessionBase.tx);
+  }, [snapshot, sessionBase]);
+
+  const capProgressPct =
+    dataCapMb > 0 ? Math.min(100, Math.round((sessionTotalBytes / (dataCapMb * 1_048_576)) * 100)) : 0;
+
+  useEffect(() => {
+    if (dataCapMb === 0) {
+      capWarnedRef.current = false;
+      return;
+    }
+    if (capProgressPct >= 100 && !capWarnedRef.current) {
+      capWarnedRef.current = true;
+      showNotice(`ใช้ข้อมูลครบโควต้า ${dataCapMb / 1024} GB แล้ว`);
+      if (alertEnabled) triggerWatchdogAlert('high_latency');
+    }
+  }, [capProgressPct, dataCapMb, alertEnabled, showNotice]);
+
   const handleScanDevices = useCallback(async () => {
     if (isScanning) return;
     setIsScanning(true);
@@ -190,30 +255,6 @@ export default function App() {
     }
   }, [isScanning, showNotice]);
 
-  useEffect(() => {
-    const init = async () => {
-      try {
-        const perm = await PocketRouter.checkPermissions();
-        setPermissions(perm);
-      } catch {
-        setPermissions(null);
-      }
-      await refresh(true);
-    };
-    void init();
-
-    const poll = window.setInterval(() => {
-      if (!document.hidden) void refresh(false);
-    }, POLL_MS);
-
-    const clock = window.setInterval(() => setNowTick(Date.now()), 1000);
-
-    return () => {
-      window.clearInterval(poll);
-      window.clearInterval(clock);
-    };
-  }, [refresh]);
-
   const handleToggleKeepAlive = async () => {
     if (isToggling) return;
     setIsToggling(true);
@@ -222,6 +263,7 @@ export default function App() {
       await PocketRouter.setKeepAlive({ enabled: next });
       if (next && snapshot) {
         setSessionBase({ rx: snapshot.totalRxBytes, tx: snapshot.totalTxBytes });
+        capWarnedRef.current = false;
       }
       showNotice(next ? 'เปิดโหมด Always-On Router แล้ว' : 'ปิดโหมด Always-On แล้ว');
       await refresh(false);
@@ -235,6 +277,7 @@ export default function App() {
   const handleResetSession = () => {
     if (!snapshot) return;
     setSessionBase({ rx: snapshot.totalRxBytes, tx: snapshot.totalTxBytes });
+    capWarnedRef.current = false;
     showNotice('รีเซ็ตยอดใช้ข้อมูลรอบนี้แล้ว');
   };
 
@@ -242,6 +285,7 @@ export default function App() {
     const idx = CAP_OPTIONS_MB.indexOf(dataCapMb as (typeof CAP_OPTIONS_MB)[number]);
     const next = CAP_OPTIONS_MB[(idx + 1) % CAP_OPTIONS_MB.length];
     setDataCapMb(next);
+    capWarnedRef.current = false;
     showNotice(next === 0 ? 'ปิดการเตือนโควต้าข้อมูล' : `ตั้งเตือนโควต้าที่ ${next / 1024} GB`);
   };
 
@@ -271,7 +315,7 @@ export default function App() {
     try {
       localStorage.setItem(QR_STORAGE_KEY, JSON.stringify(next));
     } catch {
-      // ignore storage quota errors
+      // ignore
     }
   };
 
@@ -295,15 +339,6 @@ export default function App() {
     return snapshot.interfaces.find((i) => i.isHotspotLike) ?? snapshot.interfaces[0];
   }, [snapshot]);
 
-  const sessionTotalBytes = useMemo(() => {
-    if (!snapshot || !sessionBase) return 0;
-    return Math.max(0, snapshot.totalRxBytes - sessionBase.rx) +
-      Math.max(0, snapshot.totalTxBytes - sessionBase.tx);
-  }, [snapshot, sessionBase]);
-
-  const capProgressPct =
-    dataCapMb > 0 ? Math.min(100, Math.round((sessionTotalBytes / (dataCapMb * 1_048_576)) * 100)) : 0;
-
   const probeBadge = useMemo(() => {
     if (probe.status === 'online') {
       return { text: 'ออนไลน์', cls: 'bg-[#34C759]/14 text-[#248A3D] dark:text-[#30D158]', dot: 'bg-[#34C759]' };
@@ -320,18 +355,17 @@ export default function App() {
   const active = snapshot?.keepAliveActive ?? false;
   const diag = snapshot?.bandDiagnosis;
   const otaActive = isLiveOtaOrigin();
-  const speedLabel =
-    diag?.cellularBand
-      ? `${snapshot?.networkType ?? '5G'} ${diag.cellularBand.split(' ')[0]}`
-      : snapshot?.networkType ?? 'Network';
+  const speedLabel = diag?.cellularBand
+    ? `${snapshot?.networkType ?? '5G'} ${diag.cellularBand.split(' ')[0]}`
+    : snapshot?.networkType ?? 'Network';
 
   return (
-    <div className="safe-area-shell mx-auto flex min-h-full max-w-md flex-col gap-3">
-      {/* Header */}
+    <div className="safe-area-shell mx-auto flex min-h-full max-w-md flex-col gap-2.5">
+      {/* Header (44px Apple HIG Touch Targets) */}
       <header className="flex items-center justify-between pt-0.5">
         <div className="flex items-center gap-2.5">
           <div
-            className={`flex h-9 w-9 items-center justify-center rounded-2xl transition ${
+            className={`flex h-10 w-10 items-center justify-center rounded-2xl transition ${
               active ? 'bg-[#34C759] text-white' : 'bg-[#007AFF]/14 text-[#007AFF]'
             }`}
           >
@@ -350,18 +384,18 @@ export default function App() {
             type="button"
             onClick={() => setQrOpen(true)}
             aria-label="แชร์ Wi-Fi QR Code"
-            className="hig-card flex h-9 w-9 items-center justify-center rounded-full text-[var(--hig-blue)] active:scale-95"
+            className="hig-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--hig-blue)] active:scale-95"
           >
-            <QrCode className="h-4 w-4" />
+            <QrCode className="h-5 w-5" />
           </button>
           <button
             type="button"
             onClick={() => void refresh(true)}
             disabled={isRefreshing}
             aria-label="รีเฟรช"
-            className="hig-card flex h-9 w-9 items-center justify-center rounded-full text-[var(--hig-blue)] active:scale-95 disabled:opacity-50"
+            className="hig-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--hig-blue)] active:scale-95 disabled:opacity-50"
           >
-            <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-5 w-5 ${isRefreshing ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </header>
@@ -371,39 +405,37 @@ export default function App() {
         <button
           type="button"
           onClick={() => void handleRequestPermissions()}
-          className="flex items-center gap-2.5 rounded-2xl bg-[#FF9500]/14 px-3.5 py-2.5 text-left text-[12px] text-[#B25000] active:scale-[0.99] dark:text-[#FF9F0A]"
+          className="flex min-h-[44px] items-center gap-2.5 rounded-2xl bg-[#FF9500]/14 px-3.5 py-2 text-left text-[12px] text-[#B25000] active:scale-[0.99] dark:text-[#FF9F0A]"
         >
           <ShieldAlert className="h-4 w-4 shrink-0" />
           <span className="flex-1 leading-snug">
-            อนุญาตสิทธิ์โทรศัพท์และตำแหน่งเพื่อล็อกอ่านเฉพาะซิม Data (SIM 1/2) และย่าน 5G/4G
+            อนุญาตสิทธิ์โทรศัพท์และตำแหน่งเพื่อล็อกอ่านซิม Data และย่าน 5G/4G
           </span>
           <span className="font-semibold">อนุญาต</span>
         </button>
       )}
 
-      {/* Card 1: Always-On Engine & Live Traffic */}
-      <section className="hig-card rounded-[22px] p-4 shadow-sm">
-        <div className="mb-3 flex items-center justify-between">
+      {/* Card 1: Always-On Engine (Sole Primary Solid CTA) & Live Traffic */}
+      <section className="hig-card rounded-[22px] p-3.5 shadow-sm">
+        <div className="mb-2.5 flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--hig-secondary)]">
-              <span>โหมด Always-On Router</span>
+              <span>โหมด Always-On</span>
               {snapshot?.batteryPercent !== null && snapshot?.batteryPercent !== undefined && (
                 <span className="inline-flex items-center gap-0.5 text-[11px] tabular-nums">
-                  <BatteryCharging className={`h-3 w-3 ${snapshot.isCharging ? 'text-[#34C759]' : ''}`} />
+                  <BatteryCharging className={`h-3.5 w-3.5 ${snapshot.isCharging ? 'text-[#34C759]' : ''}`} />
                   {snapshot.batteryPercent}%
                 </span>
               )}
             </div>
-            <div className="mt-0.5 text-[22px] font-semibold tracking-tight tabular-nums">
-              {active ? formatUptime(snapshot?.keepAliveStartedAt ?? null, nowTick) : 'Standby'}
-            </div>
+            <UptimeClock active={active} startedAt={snapshot?.keepAliveStartedAt ?? null} />
           </div>
 
           <button
             type="button"
             onClick={() => void handleToggleKeepAlive()}
             disabled={isToggling}
-            className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold text-white transition active:scale-95 disabled:opacity-60 ${
+            className={`flex min-h-[42px] items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-white transition active:scale-95 disabled:opacity-60 ${
               active ? 'bg-[#34C759]' : 'bg-[#007AFF]'
             }`}
           >
@@ -414,48 +446,48 @@ export default function App() {
 
         <div className="grid grid-cols-3 gap-2">
           <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
-            <div className="flex items-center gap-1 text-[10px] text-[var(--hig-secondary)]">
+            <div className="flex items-center gap-1 text-[11px] text-[var(--hig-secondary)]">
               <ArrowDown className="h-3 w-3 text-[#34C759]" />
               <span>Download</span>
             </div>
             <div className="mt-0.5 text-[13px] font-semibold tabular-nums">{formatRate(rxRate)}</div>
           </div>
           <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
-            <div className="flex items-center gap-1 text-[10px] text-[var(--hig-secondary)]">
+            <div className="flex items-center gap-1 text-[11px] text-[var(--hig-secondary)]">
               <ArrowUp className="h-3 w-3 text-[#007AFF]" />
               <span>Upload</span>
             </div>
             <div className="mt-0.5 text-[13px] font-semibold tabular-nums">{formatRate(txRate)}</div>
           </div>
           <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
-            <div className="flex items-center justify-between text-[10px] text-[var(--hig-secondary)]">
-              <span>ใช้ไปรอบนี้</span>
-              <button
-                type="button"
-                onClick={handleResetSession}
-                aria-label="รีเซ็ตยอดใช้ข้อมูล"
-                className="text-[var(--hig-blue)]"
-              >
-                <RotateCcw className="h-3 w-3" />
-              </button>
-            </div>
+            <div className="text-[11px] text-[var(--hig-secondary)]">ใช้ไปรอบนี้</div>
             <div className="mt-0.5 text-[13px] font-semibold tabular-nums">
               {formatBytes(sessionTotalBytes)}
             </div>
           </div>
         </div>
 
-        {/* Optional Data Cap Bar */}
-        <div className="mt-2.5 flex items-center justify-between text-[11px] text-[var(--hig-secondary)]">
-          <button type="button" onClick={handleCycleCap} className="font-medium text-[var(--hig-blue)]">
-            {dataCapMb > 0 ? `โควต้าเตือน: ${dataCapMb / 1024} GB (${capProgressPct}%)` : '+ ตั้งโควต้าเตือนข้อมูล'}
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={handleCycleCap}
+            className="inline-flex min-h-[34px] items-center rounded-full bg-black/[0.04] px-3 text-[11px] font-medium text-[var(--hig-blue)] active:scale-95 dark:bg-white/[0.07]"
+          >
+            {dataCapMb > 0 ? `โควต้า ${dataCapMb / 1024} GB (${capProgressPct}%)` : '+ โควต้าเตือนข้อมูล'}
           </button>
-          {dataCapMb > 0 && capProgressPct >= 80 && (
-            <span className="font-semibold text-[#FF3B30]">ใกล้เต็มโควต้า!</span>
-          )}
+
+          <button
+            type="button"
+            onClick={handleResetSession}
+            className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-black/[0.04] px-3 text-[11px] font-medium text-[var(--hig-secondary)] active:scale-95 dark:bg-white/[0.07]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>รีเซ็ตยอด</span>
+          </button>
         </div>
+
         {dataCapMb > 0 && (
-          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.12]">
+          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.12]">
             <div
               className={`h-full rounded-full transition-all ${
                 capProgressPct >= 90 ? 'bg-[#FF3B30]' : capProgressPct >= 70 ? 'bg-[#FF9500]' : 'bg-[#34C759]'
@@ -467,9 +499,9 @@ export default function App() {
       </section>
 
       {/* Card 2: Band & Slowness Diagnosis (Locked to Active Data SIM) */}
-      <section className="hig-card rounded-[22px] p-4 shadow-sm">
-        <div className="mb-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--hig-secondary)]">
+      <section className="hig-card rounded-[22px] p-3.5 shadow-sm">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--hig-secondary)]">
             <Radio className="h-4 w-4 text-[var(--hig-blue)]" />
             <span>ย่านสัญญาณ & ความช้า</span>
           </div>
@@ -479,7 +511,7 @@ export default function App() {
         </div>
 
         <div
-          className={`mb-2.5 flex items-start gap-2 rounded-2xl px-3 py-2.5 text-[12px] ${
+          className={`mb-2 flex items-start gap-2 rounded-2xl px-3 py-2 text-[12px] ${
             diag?.isSlowRisk
               ? 'bg-[#FF9500]/14 text-[#B25000] dark:text-[#FF9F0A]'
               : 'bg-[#34C759]/14 text-[#248A3D] dark:text-[#30D158]'
@@ -491,50 +523,50 @@ export default function App() {
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           )}
           <div>
-            <div className="font-semibold">{diag?.verdict ?? 'กำลังวิเคราะห์ย่านสัญญาณ...'}</div>
+            <div className="font-semibold leading-snug">{diag?.verdict ?? 'กำลังวิเคราะห์ย่านสัญญาณ...'}</div>
             {diag?.recommendation && (
-              <div className="mt-0.5 text-[11px] opacity-90">{diag.recommendation}</div>
+              <div className="mt-0.5 text-[11px] leading-snug opacity-90">{diag.recommendation}</div>
             )}
           </div>
         </div>
 
         <div className="grid grid-cols-3 gap-2">
           <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
-            <div className="text-[10px] text-[var(--hig-secondary)]">ย่านซิมเน็ต</div>
+            <div className="text-[11px] text-[var(--hig-secondary)]">ย่านซิมเน็ต</div>
             <div className="mt-0.5 truncate text-[12px] font-semibold">
               {diag?.cellularBand ?? snapshot?.networkType ?? '—'}
             </div>
-            <div className="text-[10px] text-[var(--hig-secondary)] tabular-nums">
+            <div className="text-[11px] text-[var(--hig-secondary)] tabular-nums">
               {snapshot?.dbm != null ? `${snapshot.dbm} dBm` : '-- dBm'}
             </div>
           </div>
 
           <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
-            <div className="text-[10px] text-[var(--hig-secondary)]">ความใส (SINR)</div>
+            <div className="text-[11px] text-[var(--hig-secondary)]">SINR</div>
             <div className="mt-0.5 text-[12px] font-semibold tabular-nums">
               {diag?.sinrDb != null ? `${diag.sinrDb} dB` : '—'}
             </div>
-            <div className="text-[10px] text-[var(--hig-secondary)] tabular-nums">
+            <div className="text-[11px] text-[var(--hig-secondary)] tabular-nums">
               RSRQ {diag?.rsrqDb != null ? `${diag.rsrqDb}` : '—'}
             </div>
           </div>
 
           <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
-            <div className="text-[10px] text-[var(--hig-secondary)]">Wi-Fi รอบข้าง</div>
+            <div className="text-[11px] text-[var(--hig-secondary)]">Wi-Fi รอบข้าง</div>
             <div className="mt-0.5 text-[12px] font-semibold tabular-nums">
               2.4G: {diag?.nearby24GhzAps ?? 0}
             </div>
-            <div className="text-[10px] text-[var(--hig-secondary)] tabular-nums">
+            <div className="text-[11px] text-[var(--hig-secondary)] tabular-nums">
               5G: {diag?.nearby5GhzAps ?? 0} AP
             </div>
           </div>
         </div>
       </section>
 
-      {/* Card 3: Connected Devices Scanner */}
-      <section className="hig-card rounded-[22px] p-4 shadow-sm">
-        <div className="mb-2.5 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--hig-secondary)]">
+      {/* Card 3: Connected Devices Scanner (Tinted Secondary Pill) */}
+      <section className="hig-card rounded-[22px] p-3.5 shadow-sm">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--hig-secondary)]">
             <Users className="h-4 w-4 text-[var(--hig-blue)]" />
             <span>เครื่องที่เชื่อมต่อ ({scanResult ? scanResult.devices.length : '—'})</span>
           </div>
@@ -542,9 +574,9 @@ export default function App() {
             type="button"
             onClick={() => void handleScanDevices()}
             disabled={isScanning}
-            className="inline-flex items-center gap-1 rounded-full bg-[#007AFF] px-3 py-1 text-[11px] font-semibold text-white active:scale-95 disabled:opacity-60"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#007AFF]/14 px-3.5 text-[12px] font-semibold text-[#007AFF] active:scale-95 disabled:opacity-60 dark:bg-[#0A84FF]/18 dark:text-[#0A84FF]"
           >
-            <Search className={`h-3 w-3 ${isScanning ? 'animate-pulse' : ''}`} />
+            <Search className={`h-3.5 w-3.5 ${isScanning ? 'animate-pulse' : ''}`} />
             <span>{isScanning ? 'กำลังสแกน...' : 'สแกนวง Hotspot'}</span>
           </button>
         </div>
@@ -557,9 +589,9 @@ export default function App() {
           <button
             type="button"
             onClick={() => void handleOpenSettings()}
-            className="inline-flex items-center gap-1 font-medium text-[var(--hig-blue)]"
+            className="inline-flex min-h-[32px] items-center gap-1 px-1 font-medium text-[var(--hig-blue)]"
           >
-            <ExternalLink className="h-3 w-3" />
+            <ExternalLink className="h-3.5 w-3.5" />
             <span>ตั้งค่า Hotspot</span>
           </button>
         </div>
@@ -577,77 +609,100 @@ export default function App() {
                     <div className="truncate text-[13px] font-semibold tabular-nums">
                       {dev.hostname ?? dev.ip}
                     </div>
-                    <div className="truncate text-[10px] text-[var(--hig-secondary)] tabular-nums">
+                    <div className="truncate text-[11px] text-[var(--hig-secondary)] tabular-nums">
                       {dev.ip} • {dev.deviceHint}
                       {dev.mac ? ` • ${dev.mac}` : ''}
                     </div>
                   </div>
                 </div>
-                <span className="ml-2 shrink-0 rounded-full bg-[#34C759]/14 px-2 py-0.5 text-[10px] font-semibold text-[#248A3D] tabular-nums dark:text-[#30D158]">
+                <span className="ml-2 shrink-0 rounded-full bg-[#34C759]/14 px-2 py-0.5 text-[11px] font-semibold text-[#248A3D] tabular-nums dark:text-[#30D158]">
                   {dev.rttMs} ms
                 </span>
               </div>
             ))}
           </div>
         ) : (
-          <div className="rounded-xl bg-black/[0.03] px-3 py-2.5 text-center text-[11px] text-[var(--hig-secondary)] dark:bg-white/[0.05]">
+          <div className="rounded-xl bg-black/[0.03] px-3 py-2 text-center text-[11px] text-[var(--hig-secondary)] dark:bg-white/[0.05]">
             {scanResult?.note ?? 'กด "สแกนวง Hotspot" เพื่อค้นหา IP และชื่อเครื่องที่เกาะอยู่'}
           </div>
         )}
       </section>
 
-      {/* Card 4: Quick Speed & Jitter Test */}
-      <SpeedTestCard networkLabel={speedLabel} />
-
-      {/* Card 5: Internet Watchdog & Ping */}
-      <section className="hig-card rounded-[22px] p-4 shadow-sm">
-        <div className="mb-2 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--hig-secondary)]">
-            <Activity className="h-4 w-4 text-[var(--hig-blue)]" />
-            <span>Internet Watchdog</span>
-          </div>
-          <div className="flex items-center gap-1.5">
+      {/* Card 4: Combined Tabbed Card (Watchdog | Speed Test) — Keeps App Strictly 1-Screen */}
+      <section className="hig-card rounded-[22px] p-3.5 shadow-sm">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <div className="grid grid-cols-2 rounded-xl bg-black/[0.06] p-0.5 text-[12px] dark:bg-white/[0.1]">
             <button
               type="button"
-              onClick={() => {
-                const next = !alertEnabled;
-                setAlertEnabled(next);
-                showNotice(next ? 'เปิดเสียง/สั่นเตือนเมื่อเน็ตหลุดหรือหน่วง' : 'ปิดการแจ้งเตือนแล้ว');
-              }}
-              aria-label="สลับเสียงเตือน Watchdog"
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                alertEnabled
-                  ? 'bg-[#FF9500]/16 text-[#B25000] dark:text-[#FF9F0A]'
-                  : 'bg-black/[0.05] text-[var(--hig-secondary)] dark:bg-white/[0.08]'
+              onClick={() => setBottomTab('watchdog')}
+              className={`min-h-[32px] rounded-lg px-3 font-medium transition ${
+                bottomTab === 'watchdog'
+                  ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
+                  : 'text-[var(--hig-secondary)]'
               }`}
             >
-              {alertEnabled ? <Bell className="h-3 w-3" /> : <BellOff className="h-3 w-3" />}
-              <span>{alertEnabled ? 'เตือนเปิด' : 'เงียบ'}</span>
+              Watchdog
             </button>
-            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${probeBadge.cls}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${probeBadge.dot}`} />
-              {probeBadge.text}
-            </span>
+            <button
+              type="button"
+              onClick={() => setBottomTab('speed')}
+              className={`min-h-[32px] rounded-lg px-3 font-medium transition ${
+                bottomTab === 'speed'
+                  ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
+                  : 'text-[var(--hig-secondary)]'
+              }`}
+            >
+              Speed Test
+            </button>
           </div>
-        </div>
 
-        <div className="mb-2 flex items-baseline justify-between">
-          <div>
-            <span className="text-[26px] font-semibold leading-none tabular-nums">
-              {probe.latencyMs ?? '--'}
-            </span>
-            <span className="ml-1 text-[12px] text-[var(--hig-secondary)]">ms</span>
-          </div>
-          <span className="text-[11px] text-[var(--hig-secondary)]">
-            {snapshot?.networkType ?? '—'}
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${probeBadge.cls}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${probeBadge.dot}`} />
+            {probeBadge.text}
           </span>
         </div>
 
-        <LatencySparkline values={pingHistory} />
+        {bottomTab === 'watchdog' ? (
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <div className="flex items-baseline gap-1">
+                <Activity className="mr-1 h-4 w-4 self-center text-[var(--hig-blue)]" />
+                <span className="text-[26px] font-semibold leading-none tabular-nums">
+                  {probe.latencyMs ?? '--'}
+                </span>
+                <span className="text-[12px] text-[var(--hig-secondary)]">ms</span>
+                <span className="ml-1.5 text-[11px] text-[var(--hig-secondary)]">
+                  • {snapshot?.networkType ?? '—'}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !alertEnabled;
+                  setAlertEnabled(next);
+                  showNotice(next ? 'เปิดเสียง/สั่นเตือนเมื่อเน็ตหลุดหรือหน่วง' : 'ปิดการแจ้งเตือนแล้ว');
+                }}
+                aria-label="สลับเสียงเตือน Watchdog"
+                className={`inline-flex min-h-[34px] items-center gap-1 rounded-full px-3 text-[11px] font-semibold active:scale-95 ${
+                  alertEnabled
+                    ? 'bg-[#FF9500]/16 text-[#B25000] dark:text-[#FF9F0A]'
+                    : 'bg-black/[0.05] text-[var(--hig-secondary)] dark:bg-white/[0.08]'
+                }`}
+              >
+                {alertEnabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
+                <span>{alertEnabled ? 'เตือนเปิด' : 'เงียบ'}</span>
+              </button>
+            </div>
+            <LatencySparkline values={pingHistory} />
+          </div>
+        ) : (
+          <SpeedTestPanel networkLabel={speedLabel} />
+        )}
       </section>
 
       {/* Footer */}
-      <footer className="mt-auto pt-1 text-center text-[11px] text-[var(--hig-secondary)]">
+      <footer className="mt-auto pt-0.5 text-center text-[11px] text-[var(--hig-secondary)]">
         {notice ? (
           <span className="inline-block rounded-full bg-black/80 px-3 py-1 text-white dark:bg-white/90 dark:text-black">
             {notice}
@@ -666,7 +721,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="font-medium text-[var(--hig-blue)]"
+                className="min-h-[28px] px-1 font-medium text-[var(--hig-blue)]"
               >
                 • โหลด OTA ใหม่
               </button>
