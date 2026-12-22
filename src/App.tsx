@@ -52,7 +52,7 @@ import type {
   WifiQrConfig
 } from './types/router';
 
-const APP_VERSION = 'v2.8.1';
+const APP_VERSION = 'v3.0';
 const POLL_MS = 2500;
 const PROBE_EVERY_TICKS = 2;
 const MAX_PING_POINTS = 18;
@@ -504,8 +504,8 @@ export default function App() {
       {/* Top Bar */}
       <header className="flex items-center justify-between pt-0.5">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--v-border-strong)] bg-[var(--v-surface)] shadow-sm">
-            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-[var(--v-fg)]" aria-hidden="true">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--v-fg)]">
+            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-[var(--v-bg)]" aria-hidden="true">
               <path d="M12 3L22 20H2L12 3Z" />
             </svg>
           </div>
@@ -514,7 +514,7 @@ export default function App() {
               <h1 className="text-[18px] font-semibold leading-snug tracking-[-0.02em] text-[var(--v-fg)]">
                 Pocket Router
               </h1>
-              <span className="rounded-full border border-[var(--v-border)] bg-[var(--v-surface-2)] px-2 py-0.5 font-mono text-[11px] leading-none text-[var(--v-muted)]">
+              <span className="font-mono text-[11px] text-[var(--v-muted)]">
                 {APP_VERSION}
               </span>
             </div>
@@ -603,13 +603,7 @@ export default function App() {
       {activeNav === 'overview' && (
         <main className="flex flex-col gap-3">
           {/* Hero Always-On Tile */}
-          <section className="geist-card overflow-hidden rounded-2xl p-4">
-            <div
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent ${
-                active ? 'via-[#30d158]/70' : 'via-[#3291ff]/60'
-              } to-transparent`}
-            />
+          <section className="geist-card overflow-hidden rounded-xl p-4">
 
             <div className="mb-3 flex items-center justify-between gap-2">
               <div>
@@ -710,7 +704,7 @@ export default function App() {
           {/* 2-Column Bento Telemetry Grid */}
           <div className="grid grid-cols-2 gap-3">
             {/* Bento Left: Cellular RF Tile */}
-            <section className="geist-card flex flex-col justify-between rounded-2xl p-3.5">
+            <section className="geist-card flex flex-col justify-between rounded-xl p-3.5">
               <div className="flex items-center justify-between gap-1">
                 <span className="flex items-center gap-1 text-[12px] font-medium text-[var(--v-muted)]">
                   <Radio className="h-3.5 w-3.5" />
@@ -734,7 +728,7 @@ export default function App() {
             </section>
 
             {/* Bento Right: Watchdog Ping Tile */}
-            <section className="geist-card flex flex-col justify-between rounded-2xl p-3.5">
+            <section className="geist-card flex flex-col justify-between rounded-xl p-3.5">
               <div className="flex items-center justify-between gap-1">
                 <span className="flex items-center gap-1 text-[12px] font-medium text-[var(--v-muted)]">
                   <Activity className="h-3.5 w-3.5" />
@@ -773,23 +767,17 @@ export default function App() {
           </div>
 
           {/* Smart Signal & Wi-Fi Spectrum Card */}
-          <section className="geist-card rounded-2xl p-3.5">
-            <div
-              className={`flex items-start gap-2.5 rounded-xl border border-l-2 px-3 py-2.5 text-[13px] ${
-                diag?.isSlowRisk
-                  ? 'border-[#f5a623]/35 border-l-[#f5a623] bg-[#f5a623]/10 text-[var(--v-amber)]'
-                  : 'border-[var(--v-green)]/35 border-l-[#30d158] bg-[var(--v-green)]/10 text-[var(--v-green)]'
-              }`}
-            >
+          <section className="geist-card rounded-xl p-3.5">
+            <div className="flex items-start gap-2.5 rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2.5 text-[13px]">
               {diag?.isSlowRisk ? (
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--v-amber)]" />
               ) : (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--v-green)]" />
               )}
               <div className="min-w-0">
-                <div className="font-semibold leading-snug">{diag?.verdict ?? 'กำลังวิเคราะห์ย่านสัญญาณ...'}</div>
+                <div className="font-medium leading-snug text-[var(--v-fg)]">{diag?.verdict ?? 'กำลังวิเคราะห์ย่านสัญญาณ...'}</div>
                 {diag?.recommendation && (
-                  <div className="mt-0.5 text-[12px] leading-snug opacity-90">{diag.recommendation}</div>
+                  <div className="mt-0.5 text-[12px] leading-snug text-[var(--v-muted)]">{diag.recommendation}</div>
                 )}
               </div>
             </div>
@@ -816,7 +804,7 @@ export default function App() {
           </section>
 
           {/* Live Latency Area Chart */}
-          <section className="geist-card rounded-2xl p-3.5">
+          <section className="geist-card rounded-xl p-3.5">
             <div className="mb-2 flex items-center justify-between text-[12px] text-[var(--v-muted)]">
               <span className="font-medium text-[var(--v-fg)]">แนวโน้มความหน่วงอินเทอร์เน็ต</span>
               <span className="font-mono text-[11px]">{snapshot?.networkType ?? '—'}</span>
@@ -852,7 +840,7 @@ export default function App() {
       {/* VIEW 2: CLIENTS & HOTSPOT */}
       {activeNav === 'clients' && (
         <main className="flex flex-col gap-3">
-          <section className="geist-card rounded-2xl p-4">
+          <section className="geist-card rounded-xl p-4">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 <Users className="h-4 w-4 shrink-0 text-[var(--v-fg)]" />
@@ -946,7 +934,7 @@ export default function App() {
           </section>
 
           {/* Quick Share Wi-Fi QR Vault Card */}
-          <section className="geist-card flex items-center justify-between gap-3 rounded-2xl p-4">
+          <section className="geist-card flex items-center justify-between gap-3 rounded-xl p-4">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--v-border)] bg-[var(--v-surface-2)] text-[var(--v-fg)]">
                 <QrCode className="h-5 w-5" />
@@ -974,7 +962,7 @@ export default function App() {
       {/* VIEW 3: TOOLS (SPEED TEST & SECURITY) */}
       {activeNav === 'tools' && (
         <main className="flex flex-col gap-3">
-          <section className="geist-card rounded-2xl p-4">
+          <section className="geist-card rounded-xl p-4">
             <div
               role="tablist"
               aria-label="เครื่องมือวิเคราะห์และป้องกัน"
@@ -1060,16 +1048,19 @@ export default function App() {
         aria-label="เมนูหลัก"
         className="geist-nav-bar fixed inset-x-0 bottom-0 z-30"
       >
-        <div className="mx-auto grid max-w-md grid-cols-3 px-2 pt-1.5">
+        <div className="mx-auto grid max-w-md grid-cols-3 px-2">
           <button
             type="button"
             onClick={() => setActiveNav('overview')}
             aria-current={activeNav === 'overview' ? 'page' : undefined}
-            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[12px] font-medium transition ${
+            className={`relative flex min-h-[50px] flex-col items-center justify-center gap-0.5 text-[12px] font-medium transition ${
               activeNav === 'overview' ? 'text-[var(--v-fg)]' : 'text-[var(--v-muted)]'
             }`}
           >
-            <LayoutGrid className={`h-5 w-5 ${activeNav === 'overview' ? 'stroke-[2.2]' : 'stroke-[1.75]'}`} />
+            {activeNav === 'overview' && (
+              <span aria-hidden="true" className="absolute inset-x-6 top-0 h-[1.5px] bg-[var(--v-fg)]" />
+            )}
+            <LayoutGrid className={`h-[18px] w-[18px] ${activeNav === 'overview' ? 'stroke-[2.1]' : 'stroke-[1.6]'}`} />
             <span>ภาพรวม</span>
           </button>
 
@@ -1077,17 +1068,20 @@ export default function App() {
             type="button"
             onClick={() => setActiveNav('clients')}
             aria-current={activeNav === 'clients' ? 'page' : undefined}
-            className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[12px] font-medium transition ${
+            className={`relative flex min-h-[50px] flex-col items-center justify-center gap-0.5 text-[12px] font-medium transition ${
               activeNav === 'clients' ? 'text-[var(--v-fg)]' : 'text-[var(--v-muted)]'
             }`}
           >
+            {activeNav === 'clients' && (
+              <span aria-hidden="true" className="absolute inset-x-6 top-0 h-[1.5px] bg-[var(--v-fg)]" />
+            )}
             <div className="relative">
-              <Users className={`h-5 w-5 ${activeNav === 'clients' ? 'stroke-[2.2]' : 'stroke-[1.75]'}`} />
+              <Users className={`h-[18px] w-[18px] ${activeNav === 'clients' ? 'stroke-[2.1]' : 'stroke-[1.6]'}`} />
               {securityAudit.unknownDevices.length > 0 && (
                 <>
                   <span
                     aria-hidden="true"
-                    className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-[#ff6166] ring-2 ring-[var(--v-surface)]"
+                    className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-[#ff6166] ring-2 ring-[var(--v-bg)]"
                   />
                   <span className="sr-only">พบอุปกรณ์แปลกปลอม</span>
                 </>
@@ -1100,17 +1094,20 @@ export default function App() {
             type="button"
             onClick={() => setActiveNav('tools')}
             aria-current={activeNav === 'tools' ? 'page' : undefined}
-            className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[12px] font-medium transition ${
+            className={`relative flex min-h-[50px] flex-col items-center justify-center gap-0.5 text-[12px] font-medium transition ${
               activeNav === 'tools' ? 'text-[var(--v-fg)]' : 'text-[var(--v-muted)]'
             }`}
           >
+            {activeNav === 'tools' && (
+              <span aria-hidden="true" className="absolute inset-x-6 top-0 h-[1.5px] bg-[var(--v-fg)]" />
+            )}
             <div className="relative">
-              <Shield className={`h-5 w-5 ${activeNav === 'tools' ? 'stroke-[2.2]' : 'stroke-[1.75]'}`} />
+              <Shield className={`h-[18px] w-[18px] ${activeNav === 'tools' ? 'stroke-[2.1]' : 'stroke-[1.6]'}`} />
               {securityAudit.status !== 'safe' && (
                 <>
                   <span
                     aria-hidden="true"
-                    className={`absolute -right-1.5 -top-1 h-2 w-2 rounded-full ring-2 ring-[var(--v-surface)] ${
+                    className={`absolute -right-1.5 -top-1 h-2 w-2 rounded-full ring-2 ring-[var(--v-bg)] ${
                       securityAudit.status === 'alert' ? 'bg-[#ff6166]' : 'bg-[#f5a623]'
                     }`}
                   />

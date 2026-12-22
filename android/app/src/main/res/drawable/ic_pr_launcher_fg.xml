@@ -4,21 +4,8 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Signal arcs above apex -->
+    <!-- Minimal Vercel Triangle Emblem centered in 66dp safe zone -->
     <path
-        android:strokeColor="#55FAFAFA"
-        android:strokeWidth="2.2"
-        android:strokeLineCap="round"
-        android:pathData="M43,32.5 A15,15 0 0,1 65,32.5" />
-    <!-- Geist Pro Triangle Emblem -->
-    <path
-        android:fillColor="#FAFAFA"
-        android:pathData="M54,35 L74,70 L34,70 Z" />
-    <!-- Live Router Status Dot (Emerald #30D158) -->
-    <path
-        android:fillColor="#09090B"
-        android:pathData="M54,58.5 m-5.2,0 a5.2,5.2 0 1,0 10.4,0 a5.2,5.2 0 1,0 -10.4,0" />
-    <path
-        android:fillColor="#30D158"
-        android:pathData="M54,58.5 m-3.4,0 a3.4,3.4 0 1,0 6.8,0 a3.4,3.4 0 1,0 -6.8,0" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,34 L74.5,69.5 L33.5,69.5 Z" />
 </vector>

@@ -4,46 +4,38 @@
 
 :root {
   color-scheme: light dark;
-  --v-bg: #fafafa;
+  --v-bg: #ffffff;
   --v-surface: #ffffff;
-  --v-surface-2: #f4f4f5;
-  --v-nav-bg: rgba(255, 255, 255, 0.88);
-  --v-border: #e4e4e7;
+  --v-surface-2: #fafafa;
+  --v-nav-bg: rgba(255, 255, 255, 0.92);
+  --v-border: #eaeaea;
   --v-border-strong: #d4d4d8;
-  --v-fg: #09090b;
-  --v-muted: #52525b;
-  --v-accent: #09090b;
+  --v-fg: #0a0a0a;
+  --v-muted: #666666;
+  --v-accent: #0a0a0a;
   --v-accent-fg: #ffffff;
   --v-blue: #0070f3;
   --v-green: #0a8754;
   --v-amber: #a35a00;
   --v-red: #cb2431;
-  --v-dot: rgba(9, 9, 11, 0.075);
-  --v-glow: rgba(0, 112, 243, 0.08);
-  --v-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.03);
-  --v-card-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --v-bg: #000000;
-    --v-surface: #0a0a0c;
-    --v-surface-2: #111114;
-    --v-nav-bg: rgba(10, 10, 12, 0.88);
-    --v-border: rgba(255, 255, 255, 0.1);
-    --v-border-strong: rgba(255, 255, 255, 0.18);
-    --v-fg: #fafafa;
-    --v-muted: #a1a1aa;
-    --v-accent: #fafafa;
-    --v-accent-fg: #09090b;
+    --v-surface: #0a0a0a;
+    --v-surface-2: #111111;
+    --v-nav-bg: rgba(0, 0, 0, 0.92);
+    --v-border: #1f1f1f;
+    --v-border-strong: #333333;
+    --v-fg: #ededed;
+    --v-muted: #888888;
+    --v-accent: #ededed;
+    --v-accent-fg: #000000;
     --v-blue: #3291ff;
     --v-green: #30d158;
     --v-amber: #f5a623;
     --v-red: #ff6166;
-    --v-dot: rgba(255, 255, 255, 0.07);
-    --v-glow: rgba(50, 145, 255, 0.13);
-    --v-card-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
-    --v-card-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
   }
 }
 
@@ -54,10 +46,6 @@ body,
   font-family: 'Geist', 'IBM Plex Sans Thai', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
   line-height: 1.45;
   background-color: var(--v-bg);
-  background-image:
-    radial-gradient(ellipse 80% 34% at 50% -6%, var(--v-glow), transparent 72%),
-    radial-gradient(var(--v-dot) 1px, transparent 1px);
-  background-size: 100% 100%, 20px 20px;
   color: var(--v-fg);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   text-rendering: optimizeLegibility;
@@ -71,14 +59,13 @@ body,
   position: relative;
   background-color: var(--v-surface);
   border: 1px solid var(--v-border);
-  box-shadow: var(--v-card-shadow), var(--v-card-highlight);
 }
 
 .geist-nav-bar {
   background-color: var(--v-nav-bg);
   border-top: 1px solid var(--v-border);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   padding-bottom: max(8px, env(safe-area-inset-bottom));
 }
 
@@ -86,34 +73,32 @@ body,
   background-color: var(--v-surface);
   border: 1px solid var(--v-border);
   color: var(--v-fg);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
   transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
 }
 
 .geist-btn-secondary:active {
   background-color: var(--v-surface-2);
   border-color: var(--v-border-strong);
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 .geist-btn-primary {
   background-color: var(--v-accent);
   color: var(--v-accent-fg);
   border: 1px solid var(--v-accent);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
   transition: opacity 140ms ease, transform 120ms ease;
 }
 
 .geist-btn-primary:active {
   opacity: 0.85;
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 .safe-area-shell {
-  padding-top: max(14px, env(safe-area-inset-top));
+  padding-top: max(16px, env(safe-area-inset-top));
   padding-bottom: calc(84px + env(safe-area-inset-bottom));
-  padding-left: max(14px, env(safe-area-inset-left));
-  padding-right: max(14px, env(safe-area-inset-right));
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
 }
 
 .geist-toast-anchor {
