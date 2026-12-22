@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Copy,
@@ -30,24 +30,52 @@ export function SecurityPanel({
   onOpenHotspotSettings
 }: SecurityPanelProps) {
   const [generatedPwd, setGeneratedPwd] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  useEffect(() => {
+    if (!confirmClear) return;
+    const t = window.setTimeout(() => setConfirmClear(false), 3000);
+    return () => window.clearTimeout(t);
+  }, [confirmClear]);
 
   const handleGenerate = () => {
     const pwd = generateStrongPassword(16);
     setGeneratedPwd(pwd);
-    setCopied(false);
+    setCopyState('idle');
     onPasswordGenerated(pwd);
   };
 
   const handleCopy = async () => {
     if (!generatedPwd) return;
     try {
-      await navigator.clipboard.writeText(generatedPwd);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(generatedPwd);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = generatedPwd;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (!ok) throw new Error('copy_failed');
+      }
+      setCopyState('copied');
     } catch {
-      // clipboard fallback ignored
+      setCopyState('error');
     }
+    window.setTimeout(() => setCopyState('idle'), 2000);
+  };
+
+  const handleClearClick = () => {
+    if (!confirmClear) {
+      setConfirmClear(true);
+      return;
+    }
+    setConfirmClear(false);
+    onClearLogs();
   };
 
   const statusTone =
@@ -104,7 +132,7 @@ export function SecurityPanel({
           <button
             type="button"
             onClick={handleGenerate}
-            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-[#007AFF]/14 px-3 text-[11px] font-semibold text-[#007AFF] active:scale-95 dark:bg-[#0A84FF]/18 dark:text-[#0A84FF]"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#007AFF]/14 px-3 text-[11px] font-semibold text-[#007AFF] active:scale-95 dark:bg-[#0A84FF]/18 dark:text-[#0A84FF]"
           >
             <KeyRound className="h-3.5 w-3.5" />
             <span>สุ่มรหัส 16 ตัว (CSPRNG)</span>
@@ -113,7 +141,7 @@ export function SecurityPanel({
           <button
             type="button"
             onClick={onOpenHotspotSettings}
-            className="inline-flex min-h-[34px] items-center gap-1 px-1.5 text-[11px] font-medium text-[var(--hig-blue)]"
+            className="inline-flex min-h-[36px] items-center gap-1 px-2 text-[11px] font-medium text-[var(--hig-blue)] active:scale-95"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             <span>เปลี่ยนรหัส</span>
@@ -122,14 +150,20 @@ export function SecurityPanel({
 
         {generatedPwd && (
           <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-black/[0.05] px-2.5 py-1.5 font-mono text-[12px] dark:bg-white/[0.08]">
-            <span className="truncate select-all">{generatedPwd}</span>
+            <span className="break-all select-all leading-snug">{generatedPwd}</span>
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="inline-flex shrink-0 items-center gap-1 font-sans text-[11px] font-semibold text-[var(--hig-blue)]"
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg px-2 font-sans text-[11px] font-semibold text-[var(--hig-blue)] active:scale-95"
             >
               <Copy className="h-3.5 w-3.5" />
-              <span>{copied ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
+              <span>
+                {copyState === 'copied'
+                  ? 'คัดลอกแล้ว'
+                  : copyState === 'error'
+                    ? 'คัดลอกไม่ได้'
+                    : 'คัดลอก'}
+              </span>
             </button>
           </div>
         )}
@@ -142,24 +176,28 @@ export function SecurityPanel({
             <span>บันทึกความปลอดภัยล่าสุด</span>
             <button
               type="button"
-              onClick={onClearLogs}
-              className="inline-flex min-h-[28px] items-center gap-1 px-1 text-[#FF3B30]"
+              onClick={handleClearClick}
+              className={`inline-flex min-h-[36px] items-center gap-1 rounded-full px-2 font-medium active:scale-95 ${
+                confirmClear
+                  ? 'bg-[#FF3B30]/14 text-[#D70015] dark:text-[#FF453A]'
+                  : 'text-[#D70015] dark:text-[#FF453A]'
+              }`}
             >
-              <Trash2 className="h-3 w-3" />
-              <span>ล้าง</span>
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>{confirmClear ? 'แตะอีกครั้งเพื่อล้าง' : 'ล้าง'}</span>
             </button>
           </div>
           {logs.slice(0, 2).map((entry) => (
             <div
               key={entry.id}
-              className="flex items-center justify-between rounded-lg bg-black/[0.025] px-2.5 py-1 text-[11px] dark:bg-white/[0.04]"
+              className="flex items-center justify-between rounded-lg bg-black/[0.025] px-2.5 py-1.5 text-[11px] dark:bg-white/[0.04]"
             >
               <span
                 className={`truncate ${
                   entry.level === 'alert'
-                    ? 'font-medium text-[#FF3B30]'
+                    ? 'font-medium text-[#D70015] dark:text-[#FF453A]'
                     : entry.level === 'warn'
-                      ? 'text-[#FF9500]'
+                      ? 'font-medium text-[#B25000] dark:text-[#FF9F0A]'
                       : 'text-[var(--hig-secondary)]'
                 }`}
               >

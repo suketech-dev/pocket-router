@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Lock, QrCode, Trash2, Unlock, X } from 'lucide-react';
+import { Eye, EyeOff, Lock, QrCode, Trash2, Unlock, X } from 'lucide-react';
 import {
   clearEncryptedQrVault,
   hasEncryptedQrVault,
@@ -32,11 +32,13 @@ export function WifiQrModal({
 }: WifiQrModalProps) {
   const [ssid, setSsid] = useState(config.ssid);
   const [password, setPassword] = useState(config.password);
+  const [showPassword, setShowPassword] = useState(false);
   const [encryption, setEncryption] = useState<'WPA' | 'nopass'>(config.encryption);
   const [pin, setPin] = useState('');
   const [usePinVault, setUsePinVault] = useState(() => hasEncryptedQrVault());
   const [isLocked, setIsLocked] = useState(() => hasEncryptedQrVault() && !config.ssid);
   const [pinError, setPinError] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [dataUrl, setDataUrl] = useState<string>('');
 
   useEffect(() => {
@@ -49,9 +51,26 @@ export function WifiQrModal({
     if (open) {
       setPin('');
       setPinError(null);
+      setShowPassword(false);
+      setConfirmClear(false);
       setIsLocked(hasEncryptedQrVault() && !config.ssid);
     }
   }, [open, config.ssid]);
+
+  useEffect(() => {
+    if (!confirmClear) return;
+    const t = window.setTimeout(() => setConfirmClear(false), 3000);
+    return () => window.clearTimeout(t);
+  }, [confirmClear]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   useEffect(() => {
     if (!open || isLocked || !ssid.trim()) {
@@ -82,6 +101,7 @@ export function WifiQrModal({
       setEncryption(unlocked.encryption);
       setIsLocked(false);
       setPinError(null);
+      setConfirmClear(false);
       onVaultUnlocked(unlocked);
     } catch {
       setPinError('PIN ไม่ถูกต้อง');
@@ -106,6 +126,10 @@ export function WifiQrModal({
   };
 
   const handleClear = () => {
+    if (!confirmClear) {
+      setConfirmClear(true);
+      return;
+    }
     clearEncryptedQrVault();
     setSsid('');
     setPassword('');
@@ -114,12 +138,22 @@ export function WifiQrModal({
     setUsePinVault(false);
     setIsLocked(false);
     setPinError(null);
+    setConfirmClear(false);
     onClear();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 backdrop-blur-sm sm:items-center">
-      <div className="hig-card w-full max-w-sm rounded-[26px] p-4 shadow-xl">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 backdrop-blur-sm sm:items-center"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Wi-Fi QR Vault"
+        className="hig-card w-full max-w-sm rounded-[26px] p-4 shadow-xl"
+      >
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2 text-[15px] font-semibold">
             <QrCode className="h-4 w-4 text-[var(--hig-blue)]" />
@@ -129,14 +163,20 @@ export function WifiQrModal({
             type="button"
             onClick={onClose}
             aria-label="ปิด"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.06] dark:bg-white/[0.12]"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-black/[0.06] active:scale-95 dark:bg-white/[0.12]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {isLocked ? (
-          <div className="space-y-3 py-2">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleUnlock();
+            }}
+            className="space-y-3 py-2"
+          >
             <div className="flex flex-col items-center gap-2 text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#007AFF]/14 text-[#007AFF]">
                 <Lock className="h-6 w-6" />
@@ -158,27 +198,32 @@ export function WifiQrModal({
             />
 
             {pinError && (
-              <div className="text-center text-[12px] font-medium text-[#FF3B30]">{pinError}</div>
+              <div className="text-center text-[12px] font-medium text-[#D70015] dark:text-[#FF453A]">
+                {pinError}
+              </div>
             )}
 
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={handleClear}
-                className="rounded-2xl bg-[#FF3B30]/12 px-3.5 py-2.5 text-[13px] font-semibold text-[#FF3B30]"
-              >
-                ล้าง Vault
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleUnlock()}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#007AFF] py-2.5 text-[14px] font-semibold text-white"
-              >
-                <Unlock className="h-4 w-4" />
-                <span>ปลดล็อก</span>
-              </button>
-            </div>
-          </div>
+            <button
+              type="submit"
+              className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl bg-[#007AFF] py-2.5 text-[14px] font-semibold text-white active:scale-[0.98]"
+            >
+              <Unlock className="h-4 w-4" />
+              <span>ปลดล็อก</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleClear}
+              className={`flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-xl text-[12px] font-medium active:scale-[0.98] ${
+                confirmClear
+                  ? 'bg-[#FF3B30]/14 font-semibold text-[#D70015] dark:text-[#FF453A]'
+                  : 'text-[var(--hig-secondary)]'
+              }`}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>{confirmClear ? 'แตะอีกครั้งเพื่อล้าง Vault ถาวร' : 'ลืม PIN? ล้าง Vault'}</span>
+            </button>
+          </form>
         ) : (
           <>
             <div className="mb-3 flex flex-col items-center justify-center rounded-2xl bg-white p-3">
@@ -204,7 +249,7 @@ export function WifiQrModal({
                 <button
                   type="button"
                   onClick={() => setEncryption('WPA')}
-                  className={`rounded-lg py-1 font-medium ${
+                  className={`min-h-[36px] rounded-lg font-medium transition ${
                     encryption === 'WPA'
                       ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
                       : 'text-[var(--hig-secondary)]'
@@ -215,7 +260,7 @@ export function WifiQrModal({
                 <button
                   type="button"
                   onClick={() => setEncryption('nopass')}
-                  className={`rounded-lg py-1 font-medium ${
+                  className={`min-h-[36px] rounded-lg font-medium transition ${
                     encryption === 'nopass'
                       ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
                       : 'text-[var(--hig-secondary)]'
@@ -226,16 +271,26 @@ export function WifiQrModal({
               </div>
 
               {encryption === 'WPA' && (
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="รหัสผ่าน Hotspot"
-                  className="w-full rounded-xl border border-black/10 bg-black/[0.03] px-3 py-2 text-[13px] outline-none focus:border-[#007AFF] dark:border-white/10 dark:bg-white/[0.06]"
-                />
+                <div className="relative flex items-center">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="รหัสผ่าน Hotspot"
+                    className="w-full rounded-xl border border-black/10 bg-black/[0.03] py-2 pl-3 pr-11 text-[13px] outline-none focus:border-[#007AFF] dark:border-white/10 dark:bg-white/[0.06]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                    className="absolute right-0.5 flex h-10 w-10 items-center justify-center rounded-lg text-[var(--hig-secondary)] active:scale-95"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               )}
 
-              <label className="flex items-center justify-between rounded-xl bg-black/[0.03] px-3 py-2 text-[12px] dark:bg-white/[0.05]">
+              <label className="flex min-h-[40px] cursor-pointer items-center justify-between rounded-xl bg-black/[0.03] px-3 py-2 text-[12px] dark:bg-white/[0.05]">
                 <span className="flex items-center gap-1.5 font-medium">
                   <Lock className="h-3.5 w-3.5 text-[var(--hig-blue)]" />
                   <span>เข้ารหัสด้วย PIN (AES-256-GCM)</span>
@@ -264,25 +319,27 @@ export function WifiQrModal({
               )}
 
               {pinError && (
-                <div className="text-center text-[11px] font-medium text-[#FF3B30]">{pinError}</div>
+                <div className="text-center text-[11px] font-medium text-[#D70015] dark:text-[#FF453A]">
+                  {pinError}
+                </div>
               )}
 
-              <div className="flex gap-2">
+              <div className="flex gap-2 pt-0.5">
                 {(ssid || password || hasEncryptedQrVault()) && (
                   <button
                     type="button"
                     onClick={handleClear}
                     aria-label="ล้างค่าที่บันทึก"
-                    className="flex items-center justify-center gap-1 rounded-2xl bg-[#FF3B30]/12 px-3.5 py-2.5 text-[13px] font-semibold text-[#FF3B30] active:scale-[0.98]"
+                    className="flex min-h-[44px] items-center justify-center gap-1 rounded-2xl bg-[#FF3B30]/12 px-3.5 text-[13px] font-semibold text-[#D70015] active:scale-[0.98] dark:text-[#FF453A]"
                   >
                     <Trash2 className="h-4 w-4" />
-                    <span>ล้าง</span>
+                    <span>{confirmClear ? 'ยืนยันล้าง?' : 'ล้าง'}</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => void handleSave()}
-                  className="flex-1 rounded-2xl bg-[#007AFF] py-2.5 text-[14px] font-semibold text-white active:scale-[0.98]"
+                  className="min-h-[44px] flex-1 rounded-2xl bg-[#007AFF] text-[14px] font-semibold text-white active:scale-[0.98]"
                 >
                   {usePinVault ? 'เข้ารหัสและบันทึก' : 'บันทึกไว้ในเครื่อง'}
                 </button>

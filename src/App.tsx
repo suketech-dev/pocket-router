@@ -50,7 +50,7 @@ import type {
   WifiQrConfig
 } from './types/router';
 
-const APP_VERSION = 'v2.4';
+const APP_VERSION = 'v2.4.1';
 const POLL_MS = 2500;
 const PROBE_EVERY_TICKS = 2;
 const MAX_PING_POINTS = 18;
@@ -154,6 +154,7 @@ export default function App() {
   const capWarnedRef = useRef(false);
   const tickRef = useRef(0);
   const inFlightRef = useRef(false);
+  const card4Ref = useRef<HTMLElement | null>(null);
 
   const showNotice = useCallback((msg: string) => {
     setNotice(msg);
@@ -271,6 +272,13 @@ export default function App() {
       if (alertEnabled) triggerWatchdogAlert('high_latency');
     }
   }, [capProgressPct, dataCapMb, alertEnabled, showNotice]);
+
+  const handleOpenSecurityTab = () => {
+    setBottomTab('security');
+    window.requestAnimationFrame(() => {
+      card4Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  };
 
   const handleScanDevices = useCallback(async () => {
     if (isScanning) return;
@@ -462,20 +470,27 @@ export default function App() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setBottomTab('security')}
+            onClick={handleOpenSecurityTab}
             aria-label="สถานะความปลอดภัย"
-            className={`hig-card flex h-11 w-11 items-center justify-center rounded-full active:scale-95 ${
+            className={`hig-card relative flex h-11 w-11 items-center justify-center rounded-full active:scale-95 ${
               securityAudit.status === 'alert'
-                ? 'text-[#FF3B30]'
+                ? 'text-[#D70015] dark:text-[#FF453A]'
                 : securityAudit.status === 'warning'
-                  ? 'text-[#FF9500]'
-                  : 'text-[#34C759]'
+                  ? 'text-[#B25000] dark:text-[#FF9F0A]'
+                  : 'text-[#248A3D] dark:text-[#30D158]'
             }`}
           >
             {securityAudit.status === 'safe' ? (
               <ShieldCheck className="h-5 w-5" />
             ) : (
               <ShieldAlert className="h-5 w-5" />
+            )}
+            {securityAudit.status !== 'safe' && (
+              <span
+                className={`absolute right-2 top-2 h-2 w-2 rounded-full ring-2 ring-[var(--hig-card)] ${
+                  securityAudit.status === 'alert' ? 'bg-[#FF3B30] animate-pulse' : 'bg-[#FF9500]'
+                }`}
+              />
             )}
           </button>
           <button
@@ -569,7 +584,7 @@ export default function App() {
           <button
             type="button"
             onClick={handleCycleCap}
-            className="inline-flex min-h-[34px] items-center rounded-full bg-black/[0.04] px-3 text-[11px] font-medium text-[var(--hig-blue)] active:scale-95 dark:bg-white/[0.07]"
+            className="inline-flex min-h-[36px] items-center rounded-full bg-black/[0.04] px-3 text-[11px] font-medium text-[var(--hig-blue)] active:scale-95 dark:bg-white/[0.07]"
           >
             {dataCapMb > 0 ? `โควต้า ${dataCapMb / 1024} GB (${capProgressPct}%)` : '+ โควต้าเตือนข้อมูล'}
           </button>
@@ -577,7 +592,7 @@ export default function App() {
           <button
             type="button"
             onClick={handleResetSession}
-            className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-black/[0.04] px-3 text-[11px] font-medium text-[var(--hig-secondary)] active:scale-95 dark:bg-white/[0.07]"
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-black/[0.04] px-3 text-[11px] font-medium text-[var(--hig-secondary)] active:scale-95 dark:bg-white/[0.07]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>รีเซ็ตยอด</span>
@@ -668,7 +683,7 @@ export default function App() {
             <Users className="h-4 w-4 text-[var(--hig-blue)]" />
             <span>เครื่องที่เชื่อมต่อ ({scanResult ? scanResult.devices.length : '—'})</span>
             {securityAudit.unknownDevices.length > 0 && (
-              <span className="rounded-full bg-[#FF3B30]/15 px-2 py-0.5 text-[11px] font-semibold text-[#FF3B30]">
+              <span className="rounded-full bg-[#FF3B30]/15 px-2 py-0.5 text-[11px] font-semibold text-[#D70015] dark:text-[#FF453A]">
                 แปลกปลอม {securityAudit.unknownDevices.length}
               </span>
             )}
@@ -692,7 +707,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => void handleOpenSettings()}
-            className="inline-flex min-h-[32px] items-center gap-1 px-1 font-medium text-[var(--hig-blue)]"
+            className="inline-flex min-h-[36px] items-center gap-1 px-1.5 font-medium text-[var(--hig-blue)] active:scale-95"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             <span>ตั้งค่า Hotspot</span>
@@ -722,7 +737,7 @@ export default function App() {
                       <div className="flex items-center gap-1.5 truncate text-[13px] font-semibold tabular-nums">
                         <span className="truncate">{dev.hostname ?? dev.ip}</span>
                         {!isTrusted && (
-                          <span className="shrink-0 rounded bg-[#FF3B30] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          <span className="shrink-0 rounded bg-[#FF3B30] px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">
                             แปลกปลอม
                           </span>
                         )}
@@ -735,7 +750,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => handleToggleTrust(dev)}
-                    className={`ml-2 min-h-[32px] shrink-0 rounded-full px-2.5 text-[11px] font-semibold active:scale-95 ${
+                    className={`ml-2 min-h-[36px] shrink-0 rounded-full px-3 text-[11px] font-semibold active:scale-95 ${
                       isTrusted
                         ? 'bg-[#34C759]/14 text-[#248A3D] dark:text-[#30D158]'
                         : 'bg-[#007AFF]/14 text-[#007AFF] dark:text-[#0A84FF]'
@@ -755,60 +770,53 @@ export default function App() {
       </section>
 
       {/* Card 4: Combined 3-Tab Card (Watchdog | Speed | Security) */}
-      <section className="hig-card rounded-[22px] p-3.5 shadow-sm">
-        <div className="mb-2.5 flex items-center justify-between gap-2">
-          <div className="grid grid-cols-3 rounded-xl bg-black/[0.06] p-0.5 text-[12px] dark:bg-white/[0.1]">
-            <button
-              type="button"
-              onClick={() => setBottomTab('watchdog')}
-              className={`min-h-[32px] rounded-lg px-2.5 font-medium transition ${
-                bottomTab === 'watchdog'
-                  ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
-                  : 'text-[var(--hig-secondary)]'
-              }`}
-            >
-              Watchdog
-            </button>
-            <button
-              type="button"
-              onClick={() => setBottomTab('speed')}
-              className={`min-h-[32px] rounded-lg px-2.5 font-medium transition ${
-                bottomTab === 'speed'
-                  ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
-                  : 'text-[var(--hig-secondary)]'
-              }`}
-            >
-              Speed
-            </button>
-            <button
-              type="button"
-              onClick={() => setBottomTab('security')}
-              className={`relative min-h-[32px] rounded-lg px-2.5 font-medium transition ${
-                bottomTab === 'security'
-                  ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
-                  : 'text-[var(--hig-secondary)]'
-              }`}
-            >
-              Security
-              {securityAudit.status !== 'safe' && (
-                <span
-                  className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${
-                    securityAudit.status === 'alert' ? 'bg-[#FF3B30]' : 'bg-[#FF9500]'
-                  }`}
-                />
-              )}
-            </button>
-          </div>
-
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${probeBadge.cls}`}>
-            <span className={`h-1.5 w-1.5 rounded-full ${probeBadge.dot}`} />
-            {probeBadge.text}
-          </span>
+      <section ref={card4Ref} className="hig-card rounded-[22px] p-3.5 shadow-sm">
+        <div className="mb-2.5 grid w-full grid-cols-3 rounded-xl bg-black/[0.06] p-0.5 text-[12px] dark:bg-white/[0.1]">
+          <button
+            type="button"
+            onClick={() => setBottomTab('watchdog')}
+            className={`min-h-[36px] rounded-lg px-2 font-medium transition ${
+              bottomTab === 'watchdog'
+                ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
+                : 'text-[var(--hig-secondary)]'
+            }`}
+          >
+            Watchdog
+          </button>
+          <button
+            type="button"
+            onClick={() => setBottomTab('speed')}
+            className={`min-h-[36px] rounded-lg px-2 font-medium transition ${
+              bottomTab === 'speed'
+                ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
+                : 'text-[var(--hig-secondary)]'
+            }`}
+          >
+            Speed
+          </button>
+          <button
+            type="button"
+            onClick={() => setBottomTab('security')}
+            className={`relative min-h-[36px] rounded-lg px-2 font-medium transition ${
+              bottomTab === 'security'
+                ? 'bg-white text-black shadow-sm dark:bg-[#2C2C2E] dark:text-white'
+                : 'text-[var(--hig-secondary)]'
+            }`}
+          >
+            Security
+            {securityAudit.status !== 'safe' && (
+              <span
+                className={`absolute right-2 top-2 h-1.5 w-1.5 rounded-full ${
+                  securityAudit.status === 'alert' ? 'bg-[#FF3B30]' : 'bg-[#FF9500]'
+                }`}
+              />
+            )}
+          </button>
         </div>
 
         {bottomTab === 'watchdog' ? (
           <div>
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex items-center justify-between gap-2">
               <div className="flex items-baseline gap-1">
                 <Activity className="mr-1 h-4 w-4 self-center text-[var(--hig-blue)]" />
                 <span className="text-[26px] font-semibold leading-none tabular-nums">
@@ -820,23 +828,29 @@ export default function App() {
                 </span>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !alertEnabled;
-                  setAlertEnabled(next);
-                  showNotice(next ? 'เปิดเสียง/สั่นเตือนเมื่อเน็ตหลุดหรือหน่วง' : 'ปิดการแจ้งเตือนแล้ว');
-                }}
-                aria-label="สลับเสียงเตือน Watchdog"
-                className={`inline-flex min-h-[34px] items-center gap-1 rounded-full px-3 text-[11px] font-semibold active:scale-95 ${
-                  alertEnabled
-                    ? 'bg-[#FF9500]/16 text-[#B25000] dark:text-[#FF9F0A]'
-                    : 'bg-black/[0.05] text-[var(--hig-secondary)] dark:bg-white/[0.08]'
-                }`}
-              >
-                {alertEnabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
-                <span>{alertEnabled ? 'เตือนเปิด' : 'เงียบ'}</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${probeBadge.cls}`}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${probeBadge.dot}`} />
+                  {probeBadge.text}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !alertEnabled;
+                    setAlertEnabled(next);
+                    showNotice(next ? 'เปิดเสียง/สั่นเตือนเมื่อเน็ตหลุดหรือหน่วง' : 'ปิดการแจ้งเตือนแล้ว');
+                  }}
+                  aria-label="สลับเสียงเตือน Watchdog"
+                  className={`inline-flex min-h-[36px] items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold active:scale-95 ${
+                    alertEnabled
+                      ? 'bg-[#FF9500]/16 text-[#B25000] dark:text-[#FF9F0A]'
+                      : 'bg-black/[0.05] text-[var(--hig-secondary)] dark:bg-white/[0.08]'
+                  }`}
+                >
+                  {alertEnabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
+                  <span>{alertEnabled ? 'เตือน' : 'เงียบ'}</span>
+                </button>
+              </div>
             </div>
             <LatencySparkline values={pingHistory} />
           </div>
@@ -849,6 +863,7 @@ export default function App() {
             onClearLogs={() => {
               clearSecurityLogs();
               setSecurityLogs([]);
+              showNotice('ล้างบันทึกความปลอดภัยแล้ว');
             }}
             onPasswordGenerated={() => {
               setSecurityLogs(appendSecurityLog('info', 'สร้างรหัสผ่าน Hotspot ใหม่ (16 ตัว CSPRNG)'));
@@ -860,32 +875,39 @@ export default function App() {
 
       {/* Footer */}
       <footer className="mt-auto pt-0.5 text-center text-[11px] text-[var(--hig-secondary)]">
-        {notice ? (
-          <span className="inline-block rounded-full bg-black/80 px-3 py-1 text-white dark:bg-white/90 dark:text-black">
-            {notice}
+        <div className="flex items-center justify-center gap-2">
+          <span>
+            อัปเดตล่าสุด{' '}
+            {new Date(snapshot?.timestamp ?? probe.checkedAt).toLocaleTimeString('th-TH', {
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit'
+            })}
           </span>
-        ) : (
-          <div className="flex items-center justify-center gap-2">
-            <span>
-              อัปเดตล่าสุด{' '}
-              {new Date(snapshot?.timestamp ?? probe.checkedAt).toLocaleTimeString('th-TH', {
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit'
-              })}
-            </span>
-            {otaActive && (
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="min-h-[28px] px-1 font-medium text-[var(--hig-blue)]"
-              >
-                • โหลด OTA ใหม่
-              </button>
-            )}
-          </div>
-        )}
+          {otaActive && (
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="min-h-[32px] px-1 font-medium text-[var(--hig-blue)]"
+            >
+              • โหลด OTA ใหม่
+            </button>
+          )}
+        </div>
       </footer>
+
+      {/* Floating Toast Notice */}
+      {notice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed bottom-5 left-1/2 z-40 max-w-[90vw] -translate-x-1/2"
+        >
+          <div className="rounded-full bg-black/85 px-4 py-2 text-center text-[12px] font-medium text-white shadow-lg backdrop-blur-md dark:bg-white/90 dark:text-black">
+            {notice}
+          </div>
+        </div>
+      )}
 
       <WifiQrModal
         open={qrOpen}
