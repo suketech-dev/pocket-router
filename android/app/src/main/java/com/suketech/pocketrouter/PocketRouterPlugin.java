@@ -245,6 +245,7 @@ public class PocketRouterPlugin extends Plugin {
                             for (CellSignalStrength css : sig.getCellSignalStrengths()) {
                                 if (css instanceof CellSignalStrengthNr) {
                                     CellSignalStrengthNr nr = (CellSignalStrengthNr) css;
+                                    if ("4G LTE".equals(networkType)) networkType = "5G NSA";
                                     if (nr.getSsRsrp() != Integer.MAX_VALUE) dbm = nr.getSsRsrp();
                                     if (nr.getSsRsrq() != Integer.MAX_VALUE) rsrqDb = nr.getSsRsrq();
                                     if (nr.getSsSinr() != Integer.MAX_VALUE) sinrDb = nr.getSsSinr();
@@ -416,7 +417,8 @@ public class PocketRouterPlugin extends Plugin {
 
     @PluginMethod
     public void scanConnectedDevices(PluginCall call) {
-        Executors.newSingleThreadExecutor().execute(() -> {
+        ExecutorService outer = Executors.newSingleThreadExecutor();
+        outer.execute(() -> {
             String gatewayIp = findHotspotGatewayIp();
             if (gatewayIp == null) {
                 JSObject empty = new JSObject();
@@ -478,6 +480,7 @@ public class PocketRouterPlugin extends Plugin {
             }
             call.resolve(result);
         });
+        outer.shutdown();
     }
 
     private JSObject probeHost(String ip, String knownMac) {
