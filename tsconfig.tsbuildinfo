@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/main.tsx","./src/components/LatencySparkline.tsx","./src/components/WifiQrModal.tsx","./src/plugins/pocketRouter.ts","./src/services/internetProbe.ts","./src/types/router.ts"],"version":"5.9.3"}
