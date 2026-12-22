@@ -8,6 +8,7 @@ import {
   Bell,
   BellOff,
   CheckCircle2,
+  Cloud,
   Download,
   ExternalLink,
   Gauge,
@@ -49,6 +50,20 @@ import { LatencySparkline } from './components/LatencySparkline';
 import { WifiQrModal } from './components/WifiQrModal';
 import { SpeedTestPanel } from './components/SpeedTestPanel';
 import { SecurityPanel } from './components/SecurityPanel';
+import { CloudServicePanel } from './components/CloudServicePanel';
+import {
+  createFreshCredentials,
+  fetchRemoteTelemetry,
+  fetchServiceHealth,
+  loadCloudCredentials,
+  parseRemoteMonitorFromUrl,
+  pushTelemetryHeartbeat,
+  saveCloudCredentials,
+  sendCloudAlert,
+  type CloudCredentials,
+  type RemoteTelemetryResponse,
+  type ServiceHealth
+} from './services/cloudService';
 import { UptimeClock } from './components/UptimeClock';
 import type {
   ConnectedDevice,
@@ -79,7 +94,7 @@ interface RouterPrefs {
 }
 
 type MainNavTab = 'overview' | 'clients' | 'tools';
-type ToolSubTab = 'speed' | 'security';
+type ToolSubTab = 'cloud' | 'security' | 'speed';
 
 function loadPrefs(): RouterPrefs {
   try {
@@ -187,6 +202,12 @@ export default function App() {
   const [availableUpdate, setAvailableUpdate] = useState<OtaPatchInfo | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [isApplyingUpdate, setIsApplyingUpdate] = useState(false);
+  const [cloudCreds, setCloudCreds] = useState<CloudCredentials>(loadCloudCredentials);
+  const [serviceHealth, setServiceHealth] = useState<ServiceHealth | null>(null);
+  const [lastCloudSyncAt, setLastCloudSyncAt] = useState<number | null>(null);
+  const [isCloudSyncing, setIsCloudSyncing] = useState(false);
+  const [remoteTarget] = useState(() => parseRemoteMonitorFromUrl());
+  const [remoteData, setRemoteData] = useState<RemoteTelemetryResponse | null>(null);
 
   const prevSampleRef = useRef<{ rx: number; tx: number; ts: number } | null>(null);
   const lastAlertAtRef = useRef(0);
@@ -283,6 +304,85 @@ export default function App() {
       inFlightRef.current = false;
     }
   }, [showNotice]);
+
+  const pushCloudNow = useCallback(async (manual = false) => {
+    if (!snapshot) {
+      if (manual) showNotice('ยังไม่มีข้อมูลสถานะสำหรับซิงก์');
+      return;
+    }
+    setIsCloudSyncing(true);
+    try {
+      const res = await pushTelemetryHeartbeat(cloudCreds, {
+        routerId: cloudCreds.routerId,
+        keepAliveActive: snapshot.keepAliveActive,
+        batteryPercent: snapshot.batteryPercent ?? null,
+        isCharging: Boolean(snapshot.isCharging),
+        networkType: snapshot.networkType,
+        cellularBand: snapshot.bandDiagnosis?.cellularBand ?? null,
+        dataSimLabel: snapshot.dataSimLabel ?? snapshot.carrierName ?? null,
+        dbm: snapshot.dbm ?? null,
+        sinrDb: snapshot.bandDiagnosis?.sinrDb ?? null,
+        level: snapshot.level,
+        latencyMs: probe.latencyMs,
+        probeStatus: probe.status,
+        rxRate,
+        txRate,
+        sessionTotalBytes,
+        connectedCount: scanResult?.devices.length ?? 0,
+        unknownCount: securityAudit.unknownDevices.length,
+        securityScore: securityAudit.score,
+        appVersion: APP_VERSION
+      });
+      if (res.ok && res.updatedAt) {
+        setLastCloudSyncAt(res.updatedAt);
+        if (manual) showNotice(`ซิงก์ขึ้นคลาวด์แล้ว (${res.storage === 'redis' ? 'Redis' : 'Memory'})`);
+      } else if (manual) {
+        showNotice('ซิงก์ขึ้นคลาวด์ไม่สำเร็จ');
+      }
+    } finally {
+      setIsCloudSyncing(false);
+    }
+  }, [
+    snapshot,
+    cloudCreds,
+    probe.latencyMs,
+    probe.status,
+    rxRate,
+    txRate,
+    sessionTotalBytes,
+    scanResult,
+    securityAudit.unknownDevices.length,
+    securityAudit.score,
+    showNotice
+  ]);
+
+  useEffect(() => {
+    void fetchServiceHealth().then((h) => {
+      if (h) setServiceHealth(h);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!cloudCreds.syncEnabled || remoteTarget) return;
+    void pushCloudNow(false);
+    const id = window.setInterval(() => {
+      if (!document.hidden) void pushCloudNow(false);
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, [cloudCreds.syncEnabled, remoteTarget, pushCloudNow]);
+
+  useEffect(() => {
+    if (!remoteTarget) return;
+    const loadRemote = async () => {
+      const data = await fetchRemoteTelemetry(remoteTarget.routerId, remoteTarget.token);
+      if (data) setRemoteData(data);
+    };
+    void loadRemote();
+    const id = window.setInterval(() => {
+      if (!document.hidden) void loadRemote();
+    }, 10_000);
+    return () => window.clearInterval(id);
+  }, [remoteTarget]);
 
   const runPatchCheck = useCallback(async (manual = false) => {
     if (manual) setIsCheckingUpdate(true);
@@ -390,6 +490,7 @@ export default function App() {
         const ips = unknown.map((u) => u.ip).join(', ');
         showNotice(`พบอุปกรณ์แปลกปลอม ${unknown.length} เครื่อง!`);
         setSecurityLogs(appendSecurityLog('alert', `พบอุปกรณ์แปลกปลอม: ${ips}`));
+        if (cloudCreds.syncEnabled) void sendCloudAlert(cloudCreds, 'intruder_detected', `พบอุปกรณ์แปลกปลอม: ${ips}`);
         triggerWatchdogAlert('offline');
       } else if (res.devices.length > 0) {
         showNotice(`อุปกรณ์ทั้ง ${res.devices.length} เครื่องอยู่ในรายการเชื่อถือ`);
@@ -700,6 +801,37 @@ export default function App() {
               <span>{isApplyingUpdate ? 'กำลังอัปเดต...' : 'อัปเดตเลย'}</span>
             </button>
           </div>
+        )}
+
+
+        {/* Remote Cloud Monitor Mode Card (when opened via ?monitor=PR-XXXX#token=...) */}
+        {remoteTarget && (
+          <section className="geist-card rounded-xl border-[var(--v-border-strong)] bg-[var(--v-surface-2)] p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Cloud className="h-4 w-4 text-[var(--v-green)]" />
+                <div>
+                  <div className="text-[13px] font-semibold text-[var(--v-fg)]">
+                    โหมดดูสถานะระยะไกล · <span className="font-mono">{remoteTarget.routerId}</span>
+                  </div>
+                  <div className="text-[11px] text-[var(--v-muted)]">
+                    {remoteData
+                      ? `อัปเดตล่าสุด ${new Date(remoteData.updatedAt).toLocaleTimeString('th-TH')} · ${remoteData.latest.networkType} · แบต ${remoteData.latest.batteryPercent ?? '--'}% · Ping ${remoteData.latest.latencyMs ?? '--'}ms`
+                      : 'กำลังรอข้อมูล Heartbeat จากเราเตอร์...'}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.href = window.location.origin;
+                }}
+                className="geist-btn-secondary min-h-[44px] shrink-0 rounded-lg px-3 text-[12px] font-medium"
+              >
+                กลับโหมดเครื่องนี้
+              </button>
+            </div>
+          </section>
         )}
 
       {/* Permission Banner */}
@@ -1082,22 +1214,36 @@ export default function App() {
           <section className="geist-card rounded-xl p-4">
             <div
               role="tablist"
-              aria-label="เครื่องมือวิเคราะห์และป้องกัน"
-              className="mb-3.5 grid w-full grid-cols-2 border-b border-[var(--v-border)] text-[13px]"
+              aria-label="เครื่องมือคลาวด์ วิเคราะห์ และป้องกัน"
+              className="mb-3.5 grid w-full grid-cols-3 border-b border-[var(--v-border)] text-[12px]"
             >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={toolTab === 'cloud'}
+                onClick={() => setToolTab('cloud')}
+                className={`flex min-h-[44px] items-center justify-center gap-1 border-b-2 font-medium transition ${
+                  toolTab === 'cloud'
+                    ? 'border-[var(--v-fg)] font-semibold text-[var(--v-fg)]'
+                    : 'border-transparent text-[var(--v-muted)]'
+                }`}
+              >
+                <Cloud className="h-3.5 w-3.5" />
+                <span>คลาวด์</span>
+              </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={toolTab === 'security'}
                 onClick={() => setToolTab('security')}
-                className={`relative flex min-h-[44px] items-center justify-center gap-1.5 border-b-2 font-medium transition ${
+                className={`relative flex min-h-[44px] items-center justify-center gap-1 border-b-2 font-medium transition ${
                   toolTab === 'security'
                     ? 'border-[var(--v-fg)] font-semibold text-[var(--v-fg)]'
                     : 'border-transparent text-[var(--v-muted)]'
                 }`}
               >
-                <Shield className="h-4 w-4" />
-                <span>ความปลอดภัย</span>
+                <Shield className="h-3.5 w-3.5" />
+                <span>ปลอดภัย</span>
                 {securityAudit.status !== 'safe' && (
                   <>
                     <span
@@ -1115,18 +1261,46 @@ export default function App() {
                 role="tab"
                 aria-selected={toolTab === 'speed'}
                 onClick={() => setToolTab('speed')}
-                className={`flex min-h-[44px] items-center justify-center gap-1.5 border-b-2 font-medium transition ${
+                className={`flex min-h-[44px] items-center justify-center gap-1 border-b-2 font-medium transition ${
                   toolTab === 'speed'
                     ? 'border-[var(--v-fg)] font-semibold text-[var(--v-fg)]'
                     : 'border-transparent text-[var(--v-muted)]'
                 }`}
               >
-                <Gauge className="h-4 w-4" />
-                <span>วัดสปีดเน็ต</span>
+                <Gauge className="h-3.5 w-3.5" />
+                <span>วัดสปีด</span>
               </button>
             </div>
 
-            {toolTab === 'security' ? (
+            {toolTab === 'cloud' ? (
+              <CloudServicePanel
+                creds={cloudCreds}
+                health={serviceHealth}
+                lastSyncAt={lastCloudSyncAt}
+                isSyncing={isCloudSyncing}
+                onToggleSync={(enabled) => {
+                  const next = { ...cloudCreds, syncEnabled: enabled };
+                  setCloudCreds(next);
+                  saveCloudCredentials(next);
+                  showNotice(enabled ? 'เปิดซิงก์สถานะขึ้นคลาวด์แล้ว' : 'ปิดซิงก์คลาวด์แล้ว');
+                }}
+                onSyncNow={() => void pushCloudNow(true)}
+                onTestAlert={() => {
+                  void sendCloudAlert(cloudCreds, 'test_alert', 'ทดสอบการเชื่อมต่อ Webhook จาก Pocket Router').then((r) => {
+                    if (r.delivered) showNotice('ส่งแจ้งเตือน Webhook สำเร็จ');
+                    else if (r.reason === 'webhook_not_configured') showNotice('ยังไม่ได้ตั้งค่า ALERT_WEBHOOK_URL บน Vercel');
+                    else showNotice('ส่งแจ้งเตือนไม่สำเร็จ');
+                  });
+                }}
+                onRotateCredentials={() => {
+                  const fresh = createFreshCredentials(cloudCreds.syncEnabled);
+                  setCloudCreds(fresh);
+                  saveCloudCredentials(fresh);
+                  setLastCloudSyncAt(null);
+                  showNotice(`สร้างคีย์ใหม่แล้ว (${fresh.routerId})`);
+                }}
+              />
+            ) : toolTab === 'security' ? (
               <SecurityPanel
                 audit={securityAudit}
                 logs={securityLogs}
