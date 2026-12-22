@@ -59,7 +59,7 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
           type="button"
           onClick={() => void handleRun()}
           disabled={running}
-          className="geist-btn-secondary inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-[12px] font-medium disabled:opacity-50"
+          className="geist-btn-secondary inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-[12px] font-medium disabled:opacity-50"
         >
           <Play className={`h-3.5 w-3.5 ${running ? 'animate-pulse text-[var(--v-blue)]' : ''}`} />
           <span>{running ? 'กำลังวัด...' : 'วัดสปีด (2 MB)'}</span>
@@ -110,7 +110,7 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
             <button
               type="button"
               onClick={handleClear}
-              className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-[12px] font-medium ${
+              className={`inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2 text-[12px] font-medium ${
                 confirmClear
                   ? 'border border-[var(--v-red)]/35 bg-[var(--v-red)]/10 text-[var(--v-red)]'
                   : 'text-[var(--v-red)]'

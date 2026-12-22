@@ -115,3 +115,7 @@ body,
   padding-left: max(14px, env(safe-area-inset-left));
   padding-right: max(14px, env(safe-area-inset-right));
 }
+
+.geist-toast-anchor {
+  bottom: calc(76px + env(safe-area-inset-bottom));
+}

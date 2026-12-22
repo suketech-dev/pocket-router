@@ -52,7 +52,7 @@ import type {
   WifiQrConfig
 } from './types/router';
 
-const APP_VERSION = 'v2.8';
+const APP_VERSION = 'v2.8.1';
 const POLL_MS = 2500;
 const PROBE_EVERY_TICKS = 2;
 const MAX_PING_POINTS = 18;
@@ -487,7 +487,14 @@ export default function App() {
     : snapshot?.networkType ?? 'เครือข่าย';
 
   const totalRate = rxRate + txRate;
-  const rxPct = totalRate > 0 ? Math.min(100, Math.max(8, Math.round((rxRate / totalRate) * 100))) : 50;
+  const rxPct =
+    totalRate <= 0
+      ? 0
+      : rxRate <= 0
+        ? 0
+        : txRate <= 0
+          ? 100
+          : Math.min(92, Math.max(8, Math.round((rxRate / totalRate) * 100)));
   const ap24 = diag?.nearby24GhzAps ?? 0;
   const ap5 = diag?.nearby5GhzAps ?? 0;
   const apTotal = Math.max(1, ap24 + ap5);
@@ -673,7 +680,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleCycleCap}
-                className="geist-btn-secondary inline-flex min-h-[36px] items-center rounded-lg px-3 text-[12px] font-medium"
+                className="geist-btn-secondary inline-flex min-h-[44px] items-center rounded-lg px-3 text-[12px] font-medium"
               >
                 {dataCapMb > 0 ? `โควต้า ${dataCapMb / 1024} GB (${capProgressPct}%)` : '+ ตั้งโควต้าเตือน'}
               </button>
@@ -681,7 +688,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleResetSession}
-                className="geist-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-[12px] font-medium text-[var(--v-muted)]"
+                className="geist-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-[12px] font-medium text-[var(--v-muted)]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>รีเซ็ตยอด</span>
@@ -753,7 +760,7 @@ export default function App() {
                   setAlertEnabled(next);
                   showNotice(next ? 'เปิดเสียง/สั่นเตือนเมื่อเน็ตหลุดหรือหน่วง' : 'ปิดการแจ้งเตือนแล้ว');
                 }}
-                className={`inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg border text-[12px] font-medium ${
+                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border text-[12px] font-medium ${
                   alertEnabled
                     ? 'border-[#f5a623]/40 bg-[#f5a623]/10 text-[var(--v-amber)]'
                     : 'border-[var(--v-border)] bg-[var(--v-surface-2)] text-[var(--v-muted)]'
@@ -833,7 +840,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="min-h-[36px] px-1.5 font-medium text-[var(--v-blue)]"
+                className="min-h-[44px] px-1.5 font-medium text-[var(--v-blue)]"
               >
                 • โหลด OTA ใหม่
               </button>
@@ -862,7 +869,7 @@ export default function App() {
                 type="button"
                 onClick={() => void handleScanDevices()}
                 disabled={isScanning}
-                className="geist-btn-primary inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-[12px] font-semibold disabled:opacity-50"
+                className="geist-btn-primary inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-[12px] font-semibold disabled:opacity-50"
               >
                 <Search className={`h-3.5 w-3.5 ${isScanning ? 'animate-pulse' : ''}`} />
                 <span>{isScanning ? 'กำลังสแกน...' : 'สแกนวง'}</span>
@@ -878,7 +885,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void handleOpenSettings()}
-                className="inline-flex min-h-[36px] shrink-0 items-center gap-1 px-1.5 font-medium text-[var(--v-blue)]"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1 px-1.5 font-medium text-[var(--v-blue)]"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span>ตั้งค่า Hotspot</span>
@@ -919,7 +926,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleToggleTrust(dev)}
-                        className={`min-h-[38px] shrink-0 rounded-lg border px-3 text-[12px] font-medium ${
+                        className={`min-h-[44px] shrink-0 rounded-lg border px-3 text-[12px] font-medium ${
                           isTrusted
                             ? 'border-[var(--v-green)]/35 bg-[var(--v-green)]/10 text-[var(--v-green)]'
                             : 'border-[var(--v-border-strong)] bg-[var(--v-surface)] text-[var(--v-fg)]'
@@ -956,7 +963,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setQrOpen(true)}
-              className="geist-btn-secondary min-h-[40px] shrink-0 rounded-xl px-3.5 text-[12px] font-medium"
+              className="geist-btn-secondary min-h-[44px] shrink-0 rounded-xl px-3.5 text-[12px] font-medium"
             >
               เปิด QR
             </button>
@@ -978,7 +985,7 @@ export default function App() {
                 role="tab"
                 aria-selected={toolTab === 'security'}
                 onClick={() => setToolTab('security')}
-                className={`relative flex min-h-[40px] items-center justify-center gap-1.5 border-b-2 font-medium transition ${
+                className={`relative flex min-h-[44px] items-center justify-center gap-1.5 border-b-2 font-medium transition ${
                   toolTab === 'security'
                     ? 'border-[var(--v-fg)] font-semibold text-[var(--v-fg)]'
                     : 'border-transparent text-[var(--v-muted)]'
@@ -1003,7 +1010,7 @@ export default function App() {
                 role="tab"
                 aria-selected={toolTab === 'speed'}
                 onClick={() => setToolTab('speed')}
-                className={`flex min-h-[40px] items-center justify-center gap-1.5 border-b-2 font-medium transition ${
+                className={`flex min-h-[44px] items-center justify-center gap-1.5 border-b-2 font-medium transition ${
                   toolTab === 'speed'
                     ? 'border-[var(--v-fg)] font-semibold text-[var(--v-fg)]'
                     : 'border-transparent text-[var(--v-muted)]'
@@ -1040,7 +1047,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-none fixed bottom-20 left-1/2 z-40 max-w-[90vw] -translate-x-1/2"
+          className="geist-toast-anchor pointer-events-none fixed left-1/2 z-40 max-w-[90vw] -translate-x-1/2"
         >
           <div className="rounded-xl border border-[var(--v-border-strong)] bg-[var(--v-accent)] px-4 py-2.5 text-center text-[13px] font-medium text-[var(--v-accent-fg)] shadow-xl">
             {notice}

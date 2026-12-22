@@ -53,6 +53,9 @@ export function WifiQrModal({
     setEncryption(config.encryption);
   }, [config]);
 
+  const latestSsidRef = useRef(config.ssid);
+  latestSsidRef.current = config.ssid;
+
   useEffect(() => {
     if (open) {
       returnFocusRef.current = document.activeElement as HTMLElement | null;
@@ -60,12 +63,12 @@ export function WifiQrModal({
       setPinError(null);
       setShowPassword(false);
       setConfirmClear(false);
-      setIsLocked(hasEncryptedQrVault() && !config.ssid);
+      setIsLocked(hasEncryptedQrVault() && !latestSsidRef.current);
       return;
     }
     returnFocusRef.current?.focus();
     returnFocusRef.current = null;
-  }, [open, config.ssid]);
+  }, [open]);
 
   useEffect(() => {
     if (lockoutSec <= 0) return;

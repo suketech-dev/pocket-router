@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Copy,
@@ -31,6 +31,11 @@ export function SecurityPanel({
   const [generatedPwd, setGeneratedPwd] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
   const [confirmClear, setConfirmClear] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+  }, []);
 
   useEffect(() => {
     if (!confirmClear) return;
@@ -65,7 +70,11 @@ export function SecurityPanel({
     } catch {
       setCopyState('error');
     }
-    window.setTimeout(() => setCopyState('idle'), 2000);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopyState('idle');
+      copyTimerRef.current = null;
+    }, 2000);
   };
 
   const handleClearClick = () => {
@@ -168,7 +177,7 @@ export function SecurityPanel({
           <button
             type="button"
             onClick={handleGenerate}
-            className="geist-btn-secondary inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 text-[12px] font-medium"
+            className="geist-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-[12px] font-medium"
           >
             <KeyRound className="h-3.5 w-3.5 text-[var(--v-fg)]" />
             <span>สุ่มรหัสผ่าน 16 ตัว</span>
@@ -177,7 +186,7 @@ export function SecurityPanel({
           <button
             type="button"
             onClick={onOpenHotspotSettings}
-            className="inline-flex min-h-[38px] items-center gap-1 px-2 text-[12px] font-medium text-[var(--v-blue)]"
+            className="inline-flex min-h-[44px] items-center gap-1 px-2 text-[12px] font-medium text-[var(--v-blue)]"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             <span>ไปเปลี่ยนรหัส</span>
@@ -190,7 +199,7 @@ export function SecurityPanel({
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="geist-btn-secondary inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg px-2.5 font-sans text-[12px] font-medium"
+              className="geist-btn-secondary inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg px-2.5 font-sans text-[12px] font-medium"
             >
               <Copy className="h-3.5 w-3.5" />
               <span>
@@ -213,7 +222,7 @@ export function SecurityPanel({
             <button
               type="button"
               onClick={handleClearClick}
-              className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-[12px] font-medium ${
+              className={`inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2 text-[12px] font-medium ${
                 confirmClear
                   ? 'border border-[var(--v-red)]/35 bg-[var(--v-red)]/10 text-[var(--v-red)]'
                   : 'text-[var(--v-red)]'
