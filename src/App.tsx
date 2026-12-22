@@ -362,14 +362,19 @@ export default function App() {
     });
   }, []);
 
+  const pushCloudRef = useRef(pushCloudNow);
+  useEffect(() => {
+    pushCloudRef.current = pushCloudNow;
+  }, [pushCloudNow]);
+
   useEffect(() => {
     if (!cloudCreds.syncEnabled || remoteTarget) return;
-    void pushCloudNow(false);
+    void pushCloudRef.current(false);
     const id = window.setInterval(() => {
-      if (!document.hidden) void pushCloudNow(false);
+      if (!document.hidden) void pushCloudRef.current(false);
     }, 30_000);
     return () => window.clearInterval(id);
-  }, [cloudCreds.syncEnabled, remoteTarget, pushCloudNow]);
+  }, [cloudCreds.syncEnabled, remoteTarget]);
 
   useEffect(() => {
     if (!remoteTarget) return;
@@ -770,7 +775,7 @@ export default function App() {
       </header>
 
       {/* Full-Screen Scrollable Content Area */}
-      <div className="geist-scroll-body flex w-full flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-3">
+      <div className="geist-scroll-body flex w-full flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain py-2.5">
         {/* OTA Patch Update Banner */}
         {availableUpdate && (
           <div
@@ -851,11 +856,11 @@ export default function App() {
 
       {/* VIEW 1: OVERVIEW (BENTO COCKPIT — ZERO SCROLL) */}
       {activeNav === 'overview' && (
-        <main className="flex flex-col gap-3">
+        <main className="flex flex-col gap-2.5">
           {/* Hero Always-On Tile */}
-          <section className="geist-card overflow-hidden rounded-xl p-4">
+          <section className="geist-card overflow-hidden rounded-xl p-3.5">
 
-            <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="mb-2 flex items-center justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--v-muted)]">
                   <span>โหมดเราเตอร์เปิดค้าง</span>
@@ -884,27 +889,21 @@ export default function App() {
               </button>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-[var(--v-border)] bg-[var(--v-surface-2)]">
-              <div className="grid grid-cols-3 divide-x divide-[var(--v-border)]">
-                <div className="px-2.5 py-2.5">
-                  <div className="flex items-center gap-1 text-[12px] text-[var(--v-muted)]">
+            <div className="overflow-hidden rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)]">
+              <div className="grid grid-cols-2 divide-x divide-[var(--v-border)]">
+                <div className="flex items-center justify-between px-3 py-2">
+                  <span className="flex items-center gap-1 text-[12px] text-[var(--v-muted)]">
                     <ArrowDown className="h-3.5 w-3.5 shrink-0 text-[var(--v-green)]" />
                     <span>ดาวน์โหลด</span>
-                  </div>
-                  <div className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums">{formatRate(rxRate)}</div>
+                  </span>
+                  <span className="font-mono text-[13px] font-semibold tabular-nums">{formatRate(rxRate)}</span>
                 </div>
-                <div className="px-2.5 py-2.5">
-                  <div className="flex items-center gap-1 text-[12px] text-[var(--v-muted)]">
+                <div className="flex items-center justify-between px-3 py-2">
+                  <span className="flex items-center gap-1 text-[12px] text-[var(--v-muted)]">
                     <ArrowUp className="h-3.5 w-3.5 shrink-0 text-[var(--v-blue)]" />
                     <span>อัปโหลด</span>
-                  </div>
-                  <div className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums">{formatRate(txRate)}</div>
-                </div>
-                <div className="px-2.5 py-2.5">
-                  <div className="text-[12px] text-[var(--v-muted)]">ใช้ไปรอบนี้</div>
-                  <div className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums">
-                    {formatBytes(sessionTotalBytes)}
-                  </div>
+                  </span>
+                  <span className="font-mono text-[13px] font-semibold tabular-nums">{formatRate(txRate)}</span>
                 </div>
               </div>
 
@@ -918,9 +917,16 @@ export default function App() {
                   style={{ width: `${totalRate > 0 ? 100 - rxPct : 0}%` }}
                 />
               </div>
+
+              <div className="flex items-center justify-between border-t border-[var(--v-border)] px-3 py-1.5 text-[12px]">
+                <span className="text-[var(--v-muted)]">ใช้ไปรอบนี้</span>
+                <span className="font-mono font-semibold tabular-nums text-[var(--v-fg)]">
+                  {formatBytes(sessionTotalBytes)}
+                </span>
+              </div>
             </div>
 
-            <div className="mt-2.5 flex items-center justify-between gap-2">
+            <div className="mt-2 flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={handleCycleCap}
@@ -954,7 +960,7 @@ export default function App() {
           {/* 2-Column Bento Telemetry Grid */}
           <div className="grid grid-cols-2 gap-3">
             {/* Bento Left: Cellular RF Tile */}
-            <section className="geist-card flex flex-col justify-between rounded-xl p-3.5">
+            <section className="geist-card flex flex-col justify-between rounded-xl p-3">
               <div className="flex items-center justify-between gap-1">
                 <span className="flex items-center gap-1 text-[12px] font-medium text-[var(--v-muted)]">
                   <Radio className="h-3.5 w-3.5" />
@@ -978,7 +984,7 @@ export default function App() {
             </section>
 
             {/* Bento Right: Watchdog Ping Tile */}
-            <section className="geist-card flex flex-col justify-between rounded-xl p-3.5">
+            <section className="geist-card flex flex-col justify-between rounded-xl p-3">
               <div className="flex items-center justify-between gap-1">
                 <span className="flex items-center gap-1 text-[12px] font-medium text-[var(--v-muted)]">
                   <Activity className="h-3.5 w-3.5" />
@@ -1017,7 +1023,7 @@ export default function App() {
           </div>
 
           {/* Smart Signal & Wi-Fi Spectrum Card */}
-          <section className="geist-card rounded-xl p-3.5">
+          <section className="geist-card rounded-xl p-3">
             <div className="flex items-start gap-2.5 rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2.5 text-[13px]">
               {diag?.isSlowRisk ? (
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--v-amber)]" />
@@ -1054,7 +1060,7 @@ export default function App() {
           </section>
 
           {/* Live Latency Area Chart */}
-          <section className="geist-card rounded-xl p-3.5">
+          <section className="geist-card rounded-xl p-3">
             <div className="mb-2 flex items-center justify-between text-[12px] text-[var(--v-muted)]">
               <span className="font-medium text-[var(--v-fg)]">แนวโน้มความหน่วงอินเทอร์เน็ต</span>
               <span className="font-mono text-[11px]">{snapshot?.networkType ?? '—'}</span>
