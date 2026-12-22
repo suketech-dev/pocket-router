@@ -7,7 +7,7 @@
   --v-bg: #ffffff;
   --v-surface: #ffffff;
   --v-surface-2: #fafafa;
-  --v-nav-bg: rgba(255, 255, 255, 0.92);
+  --v-nav-bg: rgba(255, 255, 255, 0.94);
   --v-border: #eaeaea;
   --v-border-strong: #d4d4d8;
   --v-fg: #0a0a0a;
@@ -25,7 +25,7 @@
     --v-bg: #000000;
     --v-surface: #0a0a0a;
     --v-surface-2: #111111;
-    --v-nav-bg: rgba(0, 0, 0, 0.92);
+    --v-nav-bg: rgba(0, 0, 0, 0.94);
     --v-border: #1f1f1f;
     --v-border-strong: #333333;
     --v-fg: #ededed;
@@ -42,7 +42,12 @@
 html,
 body,
 #root {
-  min-height: 100%;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
   font-family: 'Geist', 'IBM Plex Sans Thai', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
   line-height: 1.45;
   background-color: var(--v-bg);
@@ -61,12 +66,29 @@ body,
   border: 1px solid var(--v-border);
 }
 
+.geist-topbar {
+  background-color: var(--v-nav-bg);
+  border-bottom: 1px solid var(--v-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+
+.geist-scroll-body {
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+
 .geist-nav-bar {
   background-color: var(--v-nav-bg);
   border-top: 1px solid var(--v-border);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   padding-bottom: max(8px, env(safe-area-inset-bottom));
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 .geist-btn-secondary {
@@ -94,13 +116,22 @@ body,
   transform: scale(0.98);
 }
 
-.safe-area-shell {
-  padding-top: max(16px, env(safe-area-inset-top));
-  padding-bottom: calc(84px + env(safe-area-inset-bottom));
-  padding-left: max(16px, env(safe-area-inset-left));
-  padding-right: max(16px, env(safe-area-inset-right));
+.geist-toast-anchor {
+  bottom: calc(74px + env(safe-area-inset-bottom));
 }
 
-.geist-toast-anchor {
-  bottom: calc(76px + env(safe-area-inset-bottom));
+@keyframes geist-loader-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.geist-loader-bar {
+  animation: geist-loader-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }

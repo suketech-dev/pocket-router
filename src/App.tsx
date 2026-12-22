@@ -8,6 +8,7 @@ import {
   Bell,
   BellOff,
   CheckCircle2,
+  Download,
   ExternalLink,
   Gauge,
   Laptop,
@@ -26,6 +27,12 @@ import {
 import { PocketRouter, isLiveOtaOrigin, isNativeAndroid } from './plugins/pocketRouter';
 import { probeInternetHealth } from './services/internetProbe';
 import { triggerWatchdogAlert } from './services/alertChime';
+import {
+  CURRENT_APP_VERSION,
+  applyOtaPatch,
+  checkForOtaPatch,
+  type OtaPatchInfo
+} from './services/otaUpdater';
 import {
   appendSecurityLog,
   clearSecurityLogs,
@@ -52,7 +59,7 @@ import type {
   WifiQrConfig
 } from './types/router';
 
-const APP_VERSION = 'v3.0';
+const APP_VERSION = CURRENT_APP_VERSION;
 const POLL_MS = 2500;
 const PROBE_EVERY_TICKS = 2;
 const MAX_PING_POINTS = 18;
@@ -176,6 +183,10 @@ export default function App() {
   const [qrOpen, setQrOpen] = useState(false);
   const [qrConfig, setQrConfig] = useState<WifiQrConfig>(loadQrConfig);
   const [notice, setNotice] = useState<string | null>(null);
+  const [isBooting, setIsBooting] = useState(true);
+  const [availableUpdate, setAvailableUpdate] = useState<OtaPatchInfo | null>(null);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [isApplyingUpdate, setIsApplyingUpdate] = useState(false);
 
   const prevSampleRef = useRef<{ rx: number; tx: number; ts: number } | null>(null);
   const lastAlertAtRef = useRef(0);
@@ -273,15 +284,49 @@ export default function App() {
     }
   }, [showNotice]);
 
+  const runPatchCheck = useCallback(async (manual = false) => {
+    if (manual) setIsCheckingUpdate(true);
+    try {
+      const patch = await checkForOtaPatch();
+      if (patch) {
+        setAvailableUpdate(patch);
+        if (manual) showNotice(`พบแพตช์ใหม่ ${patch.version}`);
+      } else if (manual) {
+        showNotice(`เป็นเวอร์ชันล่าสุดแล้ว (${APP_VERSION})`);
+      }
+    } finally {
+      if (manual) setIsCheckingUpdate(false);
+    }
+  }, [showNotice]);
+
+  const handleApplyUpdate = async () => {
+    if (isApplyingUpdate) return;
+    setIsApplyingUpdate(true);
+    showNotice('กำลังอัปเดตแพตช์ใหม่...');
+    await applyOtaPatch();
+  };
+
   useEffect(() => {
+    let activeMount = true;
+    const bootStart = Date.now();
+    const safetyTimer = window.setTimeout(() => {
+      if (activeMount) setIsBooting(false);
+    }, 1800);
+
     const init = async () => {
       try {
         const perm = await PocketRouter.checkPermissions();
-        setPermissions(perm);
+        if (activeMount) setPermissions(perm);
       } catch {
-        setPermissions(null);
+        if (activeMount) setPermissions(null);
       }
       await refresh(true);
+      void runPatchCheck(false);
+      const elapsed = Date.now() - bootStart;
+      const waitMs = Math.max(0, 450 - elapsed);
+      window.setTimeout(() => {
+        if (activeMount) setIsBooting(false);
+      }, waitMs);
     };
     void init();
 
@@ -289,8 +334,23 @@ export default function App() {
       if (!document.hidden) void refresh(false);
     }, POLL_MS);
 
-    return () => window.clearInterval(poll);
-  }, [refresh]);
+    const patchPoll = window.setInterval(() => {
+      if (!document.hidden) void runPatchCheck(false);
+    }, 180_000);
+
+    const onVisibility = () => {
+      if (!document.hidden) void runPatchCheck(false);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      activeMount = false;
+      window.clearTimeout(safetyTimer);
+      window.clearInterval(poll);
+      window.clearInterval(patchPoll);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [refresh, runPatchCheck]);
 
   const sessionTotalBytes = useMemo(() => {
     if (!snapshot || !sessionBase) return 0;
@@ -500,9 +560,33 @@ export default function App() {
   const apTotal = Math.max(1, ap24 + ap5);
 
   return (
-    <div className="safe-area-shell mx-auto flex min-h-full max-w-md flex-col gap-3">
-      {/* Top Bar */}
-      <header className="flex items-center justify-between pt-0.5">
+    <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--v-bg)]">
+      {/* Minimal Vercel Full-Screen Splash Loader */}
+      <div
+        aria-hidden={!isBooting}
+        className={`fixed inset-0 z-50 flex h-[100dvh] w-full flex-col items-center justify-center bg-[var(--v-bg)] transition-opacity duration-300 ${
+          isBooting ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+      >
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--v-fg)]">
+          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-[var(--v-bg)]" aria-hidden="true">
+            <path d="M12 3L22 20H2L12 3Z" />
+          </svg>
+        </div>
+        <div className="mt-4 flex items-center gap-2">
+          <span className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--v-fg)]">
+            Pocket Router
+          </span>
+          <span className="font-mono text-[11px] text-[var(--v-muted)]">{APP_VERSION}</span>
+        </div>
+        <div className="mt-5 h-[2px] w-32 overflow-hidden rounded-full bg-[var(--v-border)]">
+          <div className="geist-loader-bar h-full w-1/2 rounded-full bg-[var(--v-fg)]" />
+        </div>
+        <div className="mt-3 text-[12px] text-[var(--v-muted)]">กำลังเชื่อมต่อระบบเราเตอร์...</div>
+      </div>
+
+      {/* Full-Width Top Bar */}
+      <header className="geist-topbar flex w-full shrink-0 items-center justify-between pb-3">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--v-fg)]">
             <svg viewBox="0 0 24 24" className="h-4 w-4 fill-[var(--v-bg)]" aria-hidden="true">
@@ -583,6 +667,40 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {/* Full-Screen Scrollable Content Area */}
+      <div className="geist-scroll-body flex w-full flex-1 flex-col gap-3 overflow-y-auto overscroll-contain py-3">
+        {/* OTA Patch Update Banner */}
+        {availableUpdate && (
+          <div
+            role="region"
+            aria-label="แจ้งเตือนอัปเดตแพตช์"
+            className="geist-card flex items-center justify-between gap-3 rounded-xl border-[var(--v-border-strong)] bg-[var(--v-surface-2)] px-3.5 py-2.5"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--v-fg)] text-[var(--v-bg)]">
+                <Download className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[13px] font-semibold leading-snug text-[var(--v-fg)]">
+                  <span>มีอัปเดตแพตช์ใหม่</span>
+                  <span className="font-mono text-[11px] text-[var(--v-muted)]">{availableUpdate.version}</span>
+                </div>
+                <div className="truncate text-[12px] text-[var(--v-muted)]">
+                  {availableUpdate.notes ?? 'แตะปุ่มเพื่อโหลดแพตช์ล่าสุดทันที'}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleApplyUpdate()}
+              disabled={isApplyingUpdate}
+              className="geist-btn-primary inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-[12px] font-semibold disabled:opacity-60"
+            >
+              <span>{isApplyingUpdate ? 'กำลังอัปเดต...' : 'อัปเดตเลย'}</span>
+            </button>
+          </div>
+        )}
 
       {/* Permission Banner */}
       {missingPermission && (
@@ -824,15 +942,14 @@ export default function App() {
                 })}
               </span>
             </span>
-            {otaActive && (
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="min-h-[44px] px-1.5 font-medium text-[var(--v-blue)]"
-              >
-                • โหลด OTA ใหม่
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => void runPatchCheck(true)}
+              disabled={isCheckingUpdate}
+              className="min-h-[44px] px-1.5 font-medium text-[var(--v-fg)] underline-offset-4 hover:underline disabled:opacity-50"
+            >
+              {isCheckingUpdate ? '• กำลังเช็กแพตช์...' : '• เช็กอัปเดต'}
+            </button>
           </div>
         </main>
       )}
@@ -1030,25 +1147,27 @@ export default function App() {
         </main>
       )}
 
+      </div>
+
       {/* Floating Toast Notice (above bottom nav) */}
       {notice && (
         <div
           role="status"
           aria-live="polite"
-          className="geist-toast-anchor pointer-events-none fixed left-1/2 z-40 max-w-[90vw] -translate-x-1/2"
+          className="geist-toast-anchor pointer-events-none fixed left-1/2 z-40 max-w-[92vw] -translate-x-1/2"
         >
-          <div className="rounded-xl border border-[var(--v-border-strong)] bg-[var(--v-accent)] px-4 py-2.5 text-center text-[13px] font-medium text-[var(--v-accent-fg)] shadow-xl">
+          <div className="rounded-lg border border-[var(--v-border-strong)] bg-[var(--v-accent)] px-4 py-2.5 text-center text-[13px] font-medium text-[var(--v-accent-fg)] shadow-lg">
             {notice}
           </div>
         </div>
       )}
 
-      {/* Sticky Bottom Navigation Bar */}
+      {/* Full-Width Bottom Navigation Bar */}
       <nav
         aria-label="เมนูหลัก"
-        className="geist-nav-bar fixed inset-x-0 bottom-0 z-30"
+        className="geist-nav-bar z-30 w-full shrink-0"
       >
-        <div className="mx-auto grid max-w-md grid-cols-3 px-2">
+        <div className="grid w-full grid-cols-3">
           <button
             type="button"
             onClick={() => setActiveNav('overview')}
