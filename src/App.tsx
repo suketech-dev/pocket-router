@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   BatteryCharging,
+  CheckCircle2,
   ExternalLink,
-  Network,
+  Laptop,
   Power,
   QrCode,
+  Radio,
   RefreshCw,
   Router,
+  Search,
   ShieldAlert,
-  Signal,
   Users
 } from 'lucide-react';
 import { PocketRouter, isNativeAndroid } from './plugins/pocketRouter';
@@ -19,6 +22,7 @@ import { probeInternetHealth } from './services/internetProbe';
 import { LatencySparkline } from './components/LatencySparkline';
 import { WifiQrModal } from './components/WifiQrModal';
 import type {
+  ConnectedDevicesResult,
   PermissionStatusResult,
   ProbeResult,
   RouterSnapshot,
@@ -26,7 +30,7 @@ import type {
 } from './types/router';
 
 const POLL_MS = 2500;
-const PROBE_EVERY_TICKS = 2; // probe HTTP every 5s
+const PROBE_EVERY_TICKS = 2;
 const MAX_PING_POINTS = 18;
 const QR_STORAGE_KEY = 'pocket_router_wifi_qr_v1';
 
@@ -85,6 +89,8 @@ export default function App() {
   const [rxRate, setRxRate] = useState(0);
   const [txRate, setTxRate] = useState(0);
   const [sessionBase, setSessionBase] = useState<{ rx: number; tx: number } | null>(null);
+  const [scanResult, setScanResult] = useState<ConnectedDevicesResult | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
@@ -146,6 +152,24 @@ export default function App() {
       inFlightRef.current = false;
     }
   }, [showNotice]);
+
+  const handleScanDevices = useCallback(async () => {
+    if (isScanning) return;
+    setIsScanning(true);
+    try {
+      const res = await PocketRouter.scanConnectedDevices();
+      setScanResult(res);
+      if (res.devices.length > 0) {
+        showNotice(`พบอุปกรณ์เชื่อมต่อ ${res.devices.length} เครื่อง`);
+      } else if (res.note) {
+        showNotice(res.note);
+      }
+    } catch {
+      showNotice('สแกนอุปกรณ์ในวง Hotspot ไม่สำเร็จ');
+    } finally {
+      setIsScanning(false);
+    }
+  }, [isScanning, showNotice]);
 
   useEffect(() => {
     const init = async () => {
@@ -231,9 +255,8 @@ export default function App() {
 
   const sessionTotalBytes = useMemo(() => {
     if (!snapshot || !sessionBase) return 0;
-    const rx = Math.max(0, snapshot.totalRxBytes - sessionBase.rx);
-    const tx = Math.max(0, snapshot.totalTxBytes - sessionBase.tx);
-    return rx + tx;
+    return Math.max(0, snapshot.totalRxBytes - sessionBase.rx) +
+      Math.max(0, snapshot.totalTxBytes - sessionBase.tx);
   }, [snapshot, sessionBase]);
 
   const probeBadge = useMemo(() => {
@@ -250,6 +273,7 @@ export default function App() {
   }, [probe.status]);
 
   const active = snapshot?.keepAliveActive ?? false;
+  const diag = snapshot?.bandDiagnosis;
 
   return (
     <div className="safe-area-shell mx-auto flex min-h-full max-w-md flex-col gap-3">
@@ -266,7 +290,7 @@ export default function App() {
           <div>
             <h1 className="text-[20px] font-semibold leading-tight tracking-tight">Pocket Router</h1>
             <p className="text-[11px] text-[var(--hig-secondary)]">
-              {isNativeAndroid() ? 'Android Always-On Monitor' : 'Web Preview Mode'}
+              {isNativeAndroid() ? 'v2 • Band & Client Diagnostics' : 'Web Preview Mode'}
             </p>
           </div>
         </div>
@@ -301,7 +325,7 @@ export default function App() {
         >
           <ShieldAlert className="h-4 w-4 shrink-0" />
           <span className="flex-1 leading-snug">
-            อนุญาตสิทธิ์โทรศัพท์/ตำแหน่ง/แจ้งเตือน เพื่ออ่าน 5G dBm และคงโหมด Always-On
+            อนุญาตสิทธิ์โทรศัพท์และตำแหน่งเพื่ออ่านย่าน 5G/4G (n28/n41/n78) และสแกนย่าน Wi-Fi
           </span>
           <span className="font-semibold">อนุญาต</span>
         </button>
@@ -311,7 +335,15 @@ export default function App() {
       <section className="hig-card rounded-[22px] p-4 shadow-sm">
         <div className="mb-3 flex items-center justify-between">
           <div>
-            <div className="text-[12px] font-medium text-[var(--hig-secondary)]">โหมด Always-On Router</div>
+            <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--hig-secondary)]">
+              <span>โหมด Always-On Router</span>
+              {snapshot?.batteryPercent !== null && snapshot?.batteryPercent !== undefined && (
+                <span className="inline-flex items-center gap-0.5 text-[11px] tabular-nums">
+                  <BatteryCharging className={`h-3 w-3 ${snapshot.isCharging ? 'text-[#34C759]' : ''}`} />
+                  {snapshot.batteryPercent}%
+                </span>
+              )}
+            </div>
             <div className="mt-0.5 text-[22px] font-semibold tracking-tight tabular-nums">
               {active ? formatUptime(snapshot?.keepAliveStartedAt ?? null, nowTick) : 'Standby'}
             </div>
@@ -338,7 +370,6 @@ export default function App() {
             </div>
             <div className="mt-0.5 text-[13px] font-semibold tabular-nums">{formatRate(rxRate)}</div>
           </div>
-
           <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
             <div className="flex items-center gap-1 text-[10px] text-[var(--hig-secondary)]">
               <ArrowUp className="h-3 w-3 text-[#007AFF]" />
@@ -346,7 +377,6 @@ export default function App() {
             </div>
             <div className="mt-0.5 text-[13px] font-semibold tabular-nums">{formatRate(txRate)}</div>
           </div>
-
           <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
             <div className="text-[10px] text-[var(--hig-secondary)]">ใช้ไปรอบนี้</div>
             <div className="mt-0.5 text-[13px] font-semibold tabular-nums">
@@ -356,75 +386,137 @@ export default function App() {
         </div>
       </section>
 
-      {/* Card 2: Gateway / IP / Clients / Signal */}
+      {/* Card 2: Band & Slowness Diagnosis */}
       <section className="hig-card rounded-[22px] p-4 shadow-sm">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-2.5 flex items-center justify-between">
           <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--hig-secondary)]">
-            <Network className="h-4 w-4 text-[var(--hig-blue)]" />
-            <span>Gateway & สัญญาณเครือข่าย</span>
+            <Radio className="h-4 w-4 text-[var(--hig-blue)]" />
+            <span>ย่านสัญญาณ & วิเคราะห์ความช้า</span>
           </div>
-          {snapshot?.batteryPercent !== null && snapshot?.batteryPercent !== undefined && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--hig-secondary)] tabular-nums">
-              <BatteryCharging className={`h-3.5 w-3.5 ${snapshot.isCharging ? 'text-[#34C759]' : ''}`} />
-              {snapshot.batteryPercent}%
-            </span>
-          )}
+          <span className="text-[11px] font-medium text-[var(--hig-secondary)]">
+            {snapshot?.carrierName ?? snapshot?.networkType ?? '—'}
+          </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-xl bg-black/[0.03] px-3 py-2 dark:bg-white/[0.05]">
-            <div className="text-[11px] text-[var(--hig-secondary)]">Router / Device IP</div>
-            <div className="mt-0.5 truncate text-[14px] font-semibold tabular-nums">
-              {hotspotIface?.ipv4 ?? '—'}
+        <div
+          className={`mb-2.5 flex items-start gap-2 rounded-2xl px-3 py-2.5 text-[12px] ${
+            diag?.isSlowRisk
+              ? 'bg-[#FF9500]/14 text-[#B25000] dark:text-[#FF9F0A]'
+              : 'bg-[#34C759]/14 text-[#248A3D] dark:text-[#30D158]'
+          }`}
+        >
+          {diag?.isSlowRisk ? (
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          ) : (
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+          )}
+          <div>
+            <div className="font-semibold">{diag?.verdict ?? 'กำลังวิเคราะห์ย่านสัญญาณ...'}</div>
+            {diag?.recommendation && (
+              <div className="mt-0.5 text-[11px] opacity-90">{diag.recommendation}</div>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
+            <div className="text-[10px] text-[var(--hig-secondary)]">ย่านมือถือ</div>
+            <div className="mt-0.5 truncate text-[12px] font-semibold">
+              {diag?.cellularBand ?? snapshot?.networkType ?? '—'}
             </div>
-            <div className="text-[10px] text-[var(--hig-secondary)]">
-              {hotspotIface ? `${hotspotIface.name}${hotspotIface.isHotspotLike ? ' (AP)' : ''}` : 'ไม่มีอินเทอร์เฟซ'}
+            <div className="text-[10px] text-[var(--hig-secondary)] tabular-nums">
+              {snapshot?.dbm != null ? `${snapshot.dbm} dBm` : '-- dBm'}
             </div>
           </div>
 
-          <div className="rounded-xl bg-black/[0.03] px-3 py-2 dark:bg-white/[0.05]">
-            <div className="flex items-center gap-1 text-[11px] text-[var(--hig-secondary)]">
-              <Users className="h-3 w-3" />
-              <span>อุปกรณ์ที่เกาะ</span>
+          <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
+            <div className="text-[10px] text-[var(--hig-secondary)]">ความใส (SINR)</div>
+            <div className="mt-0.5 text-[12px] font-semibold tabular-nums">
+              {diag?.sinrDb != null ? `${diag.sinrDb} dB` : '—'}
             </div>
-            <div className="mt-0.5 text-[14px] font-semibold tabular-nums">
-              {snapshot?.clientListRestricted ? 'จำกัดโดย OS' : `${snapshot?.detectedClients ?? 0} เครื่อง`}
-            </div>
-            <div className="text-[10px] text-[var(--hig-secondary)]">
-              {snapshot?.clientListRestricted ? 'Android 10+ บล็อก ARP' : 'ตรวจพบใน ARP'}
+            <div className="text-[10px] text-[var(--hig-secondary)] tabular-nums">
+              RSRQ {diag?.rsrqDb != null ? `${diag.rsrqDb}` : '—'}
             </div>
           </div>
 
-          <div className="col-span-2 flex items-center justify-between rounded-xl bg-black/[0.03] px-3 py-2 dark:bg-white/[0.05]">
-            <div className="flex items-center gap-2">
-              <Signal className="h-4 w-4 text-[var(--hig-blue)]" />
-              <div>
-                <div className="text-[13px] font-semibold">{snapshot?.networkType ?? 'กำลังอ่าน...'}</div>
-                <div className="text-[10px] text-[var(--hig-secondary)]">
-                  {snapshot?.carrierName ?? 'ไม่ระบุเครือข่าย'}
-                </div>
-              </div>
+          <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
+            <div className="text-[10px] text-[var(--hig-secondary)]">Wi-Fi รอบข้าง</div>
+            <div className="mt-0.5 text-[12px] font-semibold tabular-nums">
+              2.4G: {diag?.nearby24GhzAps ?? 0}
             </div>
-            <div className="text-right">
-              <div className="text-[14px] font-semibold tabular-nums">
-                {snapshot?.dbm !== null && snapshot?.dbm !== undefined ? `${snapshot.dbm} dBm` : '-- dBm'}
-              </div>
-              <div className="mt-0.5 flex justify-end gap-0.5">
-                {[1, 2, 3, 4].map((bar) => (
-                  <span
-                    key={bar}
-                    className={`w-1 rounded-full ${
-                      bar === 1 ? 'h-1.5' : bar === 2 ? 'h-2.5' : bar === 3 ? 'h-3.5' : 'h-4'
-                    } ${(snapshot?.level ?? 0) >= bar ? 'bg-[#34C759]' : 'bg-black/10 dark:bg-white/15'}`}
-                  />
-                ))}
-              </div>
+            <div className="text-[10px] text-[var(--hig-secondary)] tabular-nums">
+              5G: {diag?.nearby5GhzAps ?? 0} AP
             </div>
           </div>
         </div>
       </section>
 
-      {/* Card 3: Internet Watchdog & Ping */}
+      {/* Card 3: Connected Devices Scanner */}
+      <section className="hig-card rounded-[22px] p-4 shadow-sm">
+        <div className="mb-2.5 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--hig-secondary)]">
+            <Users className="h-4 w-4 text-[var(--hig-blue)]" />
+            <span>เครื่องที่เชื่อมต่อ ({scanResult ? scanResult.devices.length : '—'})</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleScanDevices()}
+            disabled={isScanning}
+            className="inline-flex items-center gap-1 rounded-full bg-[#007AFF] px-3 py-1 text-[11px] font-semibold text-white active:scale-95 disabled:opacity-60"
+          >
+            <Search className={`h-3 w-3 ${isScanning ? 'animate-pulse' : ''}`} />
+            <span>{isScanning ? 'กำลังสแกน...' : 'สแกนวง Hotspot'}</span>
+          </button>
+        </div>
+
+        <div className="mb-2 flex items-center justify-between text-[11px] text-[var(--hig-secondary)]">
+          <span>
+            Gateway: <strong className="font-medium text-[var(--hig-label)]">{hotspotIface?.ipv4 ?? '—'}</strong>
+            {hotspotIface ? ` (${hotspotIface.name})` : ''}
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleOpenSettings()}
+            className="inline-flex items-center gap-1 font-medium text-[var(--hig-blue)]"
+          >
+            <ExternalLink className="h-3 w-3" />
+            <span>ตั้งค่า Hotspot</span>
+          </button>
+        </div>
+
+        {scanResult && scanResult.devices.length > 0 ? (
+          <div className="space-y-1.5">
+            {scanResult.devices.map((dev) => (
+              <div
+                key={dev.ip}
+                className="flex items-center justify-between rounded-xl bg-black/[0.03] px-3 py-2 dark:bg-white/[0.05]"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <Laptop className="h-4 w-4 shrink-0 text-[var(--hig-blue)]" />
+                  <div className="min-w-0">
+                    <div className="truncate text-[13px] font-semibold tabular-nums">
+                      {dev.hostname ?? dev.ip}
+                    </div>
+                    <div className="truncate text-[10px] text-[var(--hig-secondary)] tabular-nums">
+                      {dev.ip} • {dev.deviceHint}
+                      {dev.mac ? ` • ${dev.mac}` : ''}
+                    </div>
+                  </div>
+                </div>
+                <span className="ml-2 shrink-0 rounded-full bg-[#34C759]/14 px-2 py-0.5 text-[10px] font-semibold text-[#248A3D] tabular-nums dark:text-[#30D158]">
+                  {dev.rttMs} ms
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl bg-black/[0.03] px-3 py-2.5 text-center text-[11px] text-[var(--hig-secondary)] dark:bg-white/[0.05]">
+            {scanResult?.note ?? 'กด "สแกนวง Hotspot" เพื่อค้นหา IP และชื่อเครื่องที่เกาะอยู่'}
+          </div>
+        )}
+      </section>
+
+      {/* Card 4: Internet Watchdog & Ping */}
       <section className="hig-card rounded-[22px] p-4 shadow-sm">
         <div className="mb-2 flex items-center justify-between">
           <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--hig-secondary)]">
@@ -439,25 +531,20 @@ export default function App() {
 
         <div className="mb-2 flex items-baseline justify-between">
           <div>
-            <span className="text-[28px] font-semibold leading-none tabular-nums">
+            <span className="text-[26px] font-semibold leading-none tabular-nums">
               {probe.latencyMs ?? '--'}
             </span>
             <span className="ml-1 text-[12px] text-[var(--hig-secondary)]">ms</span>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleOpenSettings()}
-            className="inline-flex items-center gap-1 rounded-full bg-black/[0.06] px-3 py-1 text-[11px] font-medium text-[var(--hig-blue)] active:scale-95 dark:bg-white/[0.1]"
-          >
-            <ExternalLink className="h-3 w-3" />
-            <span>หน้าตั้งค่า Hotspot</span>
-          </button>
+          <span className="text-[11px] text-[var(--hig-secondary)]">
+            {snapshot?.networkType ?? '—'}
+          </span>
         </div>
 
         <LatencySparkline values={pingHistory} />
       </section>
 
-      {/* Notice / Footer */}
+      {/* Footer */}
       <footer className="mt-auto pt-1 text-center text-[11px] text-[var(--hig-secondary)]">
         {notice ? (
           <span className="inline-block rounded-full bg-black/80 px-3 py-1 text-white dark:bg-white/90 dark:text-black">

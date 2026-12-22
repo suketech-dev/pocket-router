@@ -14,6 +14,42 @@ export interface NetworkInterfaceInfo {
   isHotspotLike: boolean;
 }
 
+export interface ConnectedDevice {
+  ip: string;
+  hostname: string | null;
+  mac: string | null;
+  rttMs: number;
+  deviceHint: string;
+  source: 'subnet_scan' | 'arp';
+}
+
+export interface ConnectedDevicesResult {
+  hotspotSubnet: string | null;
+  gatewayIp: string | null;
+  devices: ConnectedDevice[];
+  scannedAt: number;
+  note?: string;
+}
+
+export interface BandDiagnosis {
+  /** e.g. "n41 (2600 MHz)", "n28 (700 MHz)", "B3 (1800 MHz)" */
+  cellularBand: string | null;
+  /** Signal quality metric in dB (higher is better; < -12 dB = congested) */
+  rsrqDb: number | null;
+  /** Signal-to-Noise ratio in dB (< 5 dB = high interference / slow) */
+  sinrDb: number | null;
+  /** Count of nearby competing Wi-Fi APs on 2.4 GHz */
+  nearby24GhzAps: number;
+  /** Count of nearby competing Wi-Fi APs on 5 GHz */
+  nearby5GhzAps: number;
+  /** Whether band/congestion is likely slowing down the connection */
+  isSlowRisk: boolean;
+  /** Short Thai diagnosis headline */
+  verdict: string;
+  /** Concrete recommendation in Thai */
+  recommendation: string;
+}
+
 export interface RouterSnapshot {
   connected: boolean;
   validatedInternet: boolean;
@@ -24,20 +60,16 @@ export interface RouterSnapshot {
   level: number;
   quality: SignalQuality;
   frequencyMhz: number | null;
-  /** Real-time byte counters from Android TrafficStats */
   totalRxBytes: number;
   totalTxBytes: number;
-  /** Active IPv4 network interfaces (e.g. swlan0 / ap0 / wlan0 / rmnet_data) */
   interfaces: NetworkInterfaceInfo[];
-  /** Best-effort IP/client entries readable from /proc/net/arp (0 when restricted on Android 10+) */
   detectedClients: number;
   clientListRestricted: boolean;
-  /** Keep-alive Foreground Service state */
   keepAliveActive: boolean;
   keepAliveStartedAt: number | null;
-  /** Battery level % & charging state for unattended router safety */
   batteryPercent: number | null;
   isCharging: boolean;
+  bandDiagnosis: BandDiagnosis;
   isNative: boolean;
   timestamp: number;
 }

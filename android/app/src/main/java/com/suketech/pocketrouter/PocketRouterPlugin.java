@@ -9,11 +9,17 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.TrafficStats;
+import android.net.wifi.ScanResult;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.provider.Settings;
+import android.telephony.CellIdentityLte;
+import android.telephony.CellIdentityNr;
+import android.telephony.CellInfo;
+import android.telephony.CellInfoLte;
+import android.telephony.CellInfoNr;
 import android.telephony.CellSignalStrength;
 import android.telephony.CellSignalStrengthLte;
 import android.telephony.CellSignalStrengthNr;
@@ -31,11 +37,23 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.io.BufferedReader;
 import java.io.FileReader;
+import java.io.InputStreamReader;
 import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
+import java.net.Socket;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 @CapacitorPlugin(
     name = "PocketRouter",
@@ -101,10 +119,14 @@ public class PocketRouterPlugin extends Plugin {
         String networkType = "Offline";
         String carrierName = null;
         Integer dbm = null;
+        Integer rsrqDb = null;
+        Integer sinrDb = null;
+        String cellularBand = null;
         int level = 0;
         Integer frequencyMhz = null;
 
         boolean hasPhonePerm = getPermissionState("phoneState") == PermissionState.GRANTED;
+        boolean hasLocationPerm = getPermissionState("location") == PermissionState.GRANTED;
 
         if ("WIFI".equals(transport)) {
             networkType = "Wi-Fi";
@@ -154,22 +176,50 @@ public class PocketRouterPlugin extends Plugin {
                         SignalStrength sig = tm.getSignalStrength();
                         if (sig != null) {
                             level = Math.max(0, Math.min(4, sig.getLevel()));
-                            Integer nrDbm = null;
-                            Integer lteDbm = null;
-                            Integer fallbackDbm = null;
                             for (CellSignalStrength css : sig.getCellSignalStrengths()) {
-                                if (fallbackDbm == null) fallbackDbm = css.getDbm();
                                 if (css instanceof CellSignalStrengthNr) {
-                                    int rsrp = ((CellSignalStrengthNr) css).getSsRsrp();
-                                    if (rsrp != Integer.MAX_VALUE) nrDbm = rsrp;
+                                    CellSignalStrengthNr nr = (CellSignalStrengthNr) css;
+                                    if (nr.getSsRsrp() != Integer.MAX_VALUE) dbm = nr.getSsRsrp();
+                                    if (nr.getSsRsrq() != Integer.MAX_VALUE) rsrqDb = nr.getSsRsrq();
+                                    if (nr.getSsSinr() != Integer.MAX_VALUE) sinrDb = nr.getSsSinr();
                                 } else if (css instanceof CellSignalStrengthLte) {
-                                    int rsrp = ((CellSignalStrengthLte) css).getRsrp();
-                                    if (rsrp != Integer.MAX_VALUE) lteDbm = rsrp;
+                                    CellSignalStrengthLte lte = (CellSignalStrengthLte) css;
+                                    if (dbm == null && lte.getRsrp() != Integer.MAX_VALUE) dbm = lte.getRsrp();
+                                    if (rsrqDb == null && lte.getRsrq() != Integer.MAX_VALUE) rsrqDb = lte.getRsrq();
+                                    if (sinrDb == null && lte.getRssnr() != Integer.MAX_VALUE) {
+                                        // Android reports RSSNR in dB (or 0.1 dB on older HALs); normalize if > 50
+                                        int rawSnr = lte.getRssnr();
+                                        sinrDb = Math.abs(rawSnr) > 50 ? Math.round(rawSnr / 10f) : rawSnr;
+                                    }
                                 }
                             }
-                            if (nrDbm != null) dbm = nrDbm;
-                            else if (lteDbm != null) dbm = lteDbm;
-                            else dbm = fallbackDbm;
+                        }
+                    }
+
+                    // Decode exact 5G NR / 4G LTE band from registered CellInfo
+                    if (hasLocationPerm) {
+                        List<CellInfo> cells = tm.getAllCellInfo();
+                        if (cells != null) {
+                            for (CellInfo ci : cells) {
+                                if (!ci.isRegistered()) continue;
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ci instanceof CellInfoNr) {
+                                    CellIdentityNr idNr = (CellIdentityNr) ((CellInfoNr) ci).getCellIdentity();
+                                    int nrarfcn = idNr.getNrarfcn();
+                                    String decoded = decodeNrBand(nrarfcn);
+                                    if (decoded != null) {
+                                        cellularBand = decoded;
+                                        break;
+                                    }
+                                } else if (ci instanceof CellInfoLte) {
+                                    CellIdentityLte idLte = ((CellInfoLte) ci).getCellIdentity();
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                                        String decoded = decodeLteBand(idLte.getEarfcn());
+                                        if (decoded != null && cellularBand == null) {
+                                            cellularBand = decoded;
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -181,14 +231,27 @@ public class PocketRouterPlugin extends Plugin {
             level = 4;
         }
 
+        // Scan nearby 2.4 GHz vs 5 GHz Wi-Fi congestion (passive cached scan results)
+        int[] wifiCongestion = readNearbyWifiCongestion(ctx, hasLocationPerm);
+
+        JSObject bandDiagnosis = buildBandDiagnosis(
+            connected,
+            transport,
+            networkType,
+            cellularBand,
+            dbm,
+            rsrqDb,
+            sinrDb,
+            wifiCongestion[0],
+            wifiCongestion[1]
+        );
+
         String quality = !connected
             ? "none"
             : level >= 4 ? "excellent" : level == 3 ? "good" : level == 2 ? "fair" : "poor";
 
-        long totalRx = TrafficStats.getTotalRxBytes();
-        long totalTx = TrafficStats.getTotalTxBytes();
-        if (totalRx < 0) totalRx = 0;
-        if (totalTx < 0) totalTx = 0;
+        long totalRx = Math.max(0L, TrafficStats.getTotalRxBytes());
+        long totalTx = Math.max(0L, TrafficStats.getTotalTxBytes());
 
         JSArray interfaces = readNetworkInterfaces();
         int[] arpInfo = readArpClients();
@@ -228,9 +291,320 @@ public class PocketRouterPlugin extends Plugin {
             : null);
         result.put("batteryPercent", batteryPercent);
         result.put("isCharging", isCharging);
+        result.put("bandDiagnosis", bandDiagnosis);
         result.put("isNative", true);
         result.put("timestamp", System.currentTimeMillis());
         call.resolve(result);
+    }
+
+    /**
+     * Non-root connected device discovery for Mobile Hotspot:
+     * Finds the active AP interface (swlan0/ap0/192.168.x.1) and scans its /24 subnet
+     * in parallel using reachability + fast TCP port probes, merged with `ip neigh` when available.
+     */
+    @PluginMethod
+    public void scanConnectedDevices(PluginCall call) {
+        Executors.newSingleThreadExecutor().execute(() -> {
+            String gatewayIp = findHotspotGatewayIp();
+            if (gatewayIp == null) {
+                JSObject empty = new JSObject();
+                empty.put("hotspotSubnet", null);
+                empty.put("gatewayIp", null);
+                empty.put("devices", new JSArray());
+                empty.put("scannedAt", System.currentTimeMillis());
+                empty.put("note", "ยังไม่พบอินเทอร์เฟซ Hotspot (swlan0/ap0) — กรุณาเปิด Mobile Hotspot ก่อนสแกน");
+                call.resolve(empty);
+                return;
+            }
+
+            String[] octets = gatewayIp.split("\\.");
+            if (octets.length != 4) {
+                call.reject("Invalid gateway IP: " + gatewayIp);
+                return;
+            }
+            String prefix = octets[0] + "." + octets[1] + "." + octets[2] + ".";
+            String subnet = prefix + "0/24";
+
+            // Optional MAC lookup map from `ip neigh` (best-effort on Android 11+)
+            Map<String, String> neighMacs = readIpNeighMap(prefix);
+
+            ExecutorService pool = Executors.newFixedThreadPool(36);
+            List<Future<JSObject>> futures = new ArrayList<>();
+
+            for (int host = 1; host <= 254; host++) {
+                final String ip = prefix + host;
+                if (ip.equals(gatewayIp)) continue;
+
+                Callable<JSObject> task = () -> probeHost(ip, neighMacs.get(ip));
+                futures.add(pool.submit(task));
+            }
+
+            pool.shutdown();
+            JSArray devices = new JSArray();
+            try {
+                pool.awaitTermination(8, TimeUnit.SECONDS);
+                for (Future<JSObject> f : futures) {
+                    if (f.isDone() && !f.isCancelled()) {
+                        try {
+                            JSObject dev = f.get();
+                            if (dev != null) devices.put(dev);
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            } finally {
+                pool.shutdownNow();
+            }
+
+            JSObject result = new JSObject();
+            result.put("hotspotSubnet", subnet);
+            result.put("gatewayIp", gatewayIp);
+            result.put("devices", devices);
+            result.put("scannedAt", System.currentTimeMillis());
+            if (devices.length() == 0) {
+                result.put("note", "ไม่พบอุปกรณ์ที่ตอบสนองในวง " + subnet + " (บางเครื่องอาจปิด ICMP/Firewall)");
+            }
+            call.resolve(result);
+        });
+    }
+
+    private JSObject probeHost(String ip, String knownMac) {
+        long start = System.currentTimeMillis();
+        boolean alive = false;
+        String hint = "Client Device";
+
+        try {
+            InetAddress addr = InetAddress.getByName(ip);
+            if (addr.isReachable(220)) {
+                alive = true;
+            }
+            if (!alive) {
+                int[] ports = new int[] { 62078, 5353, 80, 443, 445, 22, 5555 };
+                for (int port : ports) {
+                    try (Socket s = new Socket()) {
+                        s.connect(new InetSocketAddress(ip, port), 140);
+                        alive = true;
+                        hint = inferHintFromPort(port);
+                        break;
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+            if (!alive && knownMac != null) {
+                alive = true;
+            }
+            if (!alive) return null;
+
+            long rtt = Math.max(1L, System.currentTimeMillis() - start);
+            String hostName = null;
+            try {
+                String canonical = addr.getCanonicalHostName();
+                if (canonical != null && !canonical.equals(ip)) {
+                    hostName = canonical;
+                    hint = inferHintFromHostname(canonical, hint);
+                }
+            } catch (Exception ignored) {
+            }
+
+            JSObject obj = new JSObject();
+            obj.put("ip", ip);
+            obj.put("hostname", hostName);
+            obj.put("mac", knownMac);
+            obj.put("rttMs", rtt);
+            obj.put("deviceHint", hint);
+            obj.put("source", knownMac != null ? "arp" : "subnet_scan");
+            return obj;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private String inferHintFromPort(int port) {
+        switch (port) {
+            case 62078: return "iPhone / iPad";
+            case 445: return "Windows PC";
+            case 22: return "Mac / Linux";
+            case 5555: return "Android (ADB)";
+            case 80:
+            case 443: return "Web / IoT Device";
+            default: return "Client Device";
+        }
+    }
+
+    private String inferHintFromHostname(String name, String fallback) {
+        String low = name.toLowerCase();
+        if (low.contains("iphone") || low.contains("ipad")) return "iPhone / iPad";
+        if (low.contains("macbook") || low.contains("imac") || low.contains(".local")) return "Apple / macOS";
+        if (low.contains("galaxy") || low.contains("android") || low.contains("pixel")) return "Android";
+        if (low.contains("desktop") || low.contains("laptop") || low.contains("win")) return "Windows PC";
+        return fallback;
+    }
+
+    private String findHotspotGatewayIp() {
+        String fallbackLan = null;
+        try {
+            Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
+            if (ifaces == null) return null;
+            for (NetworkInterface nif : Collections.list(ifaces)) {
+                if (!nif.isUp() || nif.isLoopback()) continue;
+                String name = nif.getName();
+                for (InetAddress addr : Collections.list(nif.getInetAddresses())) {
+                    if (addr instanceof Inet4Address && !addr.isLoopbackAddress()) {
+                        String ip = addr.getHostAddress();
+                        if (ip == null) continue;
+                        boolean isAp = name.startsWith("swlan")
+                            || name.startsWith("ap")
+                            || name.startsWith("softap")
+                            || name.startsWith("wlan_ap")
+                            || ip.startsWith("192.168.43.")
+                            || ip.startsWith("192.168.44.")
+                            || ip.startsWith("192.168.183.")
+                            || ip.startsWith("192.168.137.");
+                        if (isAp) return ip;
+                        if (ip.startsWith("192.168.") && fallbackLan == null) {
+                            fallbackLan = ip;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return fallbackLan;
+    }
+
+    private Map<String, String> readIpNeighMap(String prefix) {
+        Map<String, String> map = new HashMap<>();
+        try {
+            Process p = Runtime.getRuntime().exec(new String[] { "ip", "neigh", "show" });
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    if (!line.startsWith(prefix)) continue;
+                    String[] parts = line.trim().split("\\s+");
+                    if (parts.length >= 5 && "lladdr".equals(parts[3])) {
+                        if (!line.contains("FAILED") && !line.contains("INCOMPLETE")) {
+                            map.put(parts[0], parts[4]);
+                        }
+                    }
+                }
+            }
+            p.destroy();
+        } catch (Exception ignored) {
+        }
+        return map;
+    }
+
+    @SuppressLint("MissingPermission")
+    private int[] readNearbyWifiCongestion(Context ctx, boolean hasLocationPerm) {
+        int count24 = 0;
+        int count5 = 0;
+        if (!hasLocationPerm) return new int[] { 0, 0 };
+        try {
+            WifiManager wm = (WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) {
+                List<ScanResult> scans = wm.getScanResults();
+                if (scans != null) {
+                    for (ScanResult sr : scans) {
+                        if (sr.frequency >= 2400 && sr.frequency <= 2500) count24++;
+                        else if (sr.frequency >= 4900 && sr.frequency <= 5900) count5++;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return new int[] { count24, count5 };
+    }
+
+    private JSObject buildBandDiagnosis(
+        boolean connected,
+        String transport,
+        String networkType,
+        String cellularBand,
+        Integer dbm,
+        Integer rsrqDb,
+        Integer sinrDb,
+        int nearby24,
+        int nearby5
+    ) {
+        boolean isSlowRisk = false;
+        String verdict;
+        String recommendation;
+
+        if (!connected) {
+            isSlowRisk = true;
+            verdict = "ไม่ได้เชื่อมต่อเครือข่าย";
+            recommendation = "ตรวจสอบซิมข้อมูลมือถือ (SIM 1/2) หรือเปิด Mobile Data";
+        } else if ("CELLULAR".equals(transport)) {
+            boolean weakSignal = dbm != null && dbm <= -108;
+            boolean highNoise = (sinrDb != null && sinrDb <= 3) || (rsrqDb != null && rsrqDb <= -14);
+            boolean lowBand5g = cellularBand != null && (cellularBand.startsWith("n28") || cellularBand.startsWith("B28") || cellularBand.startsWith("B8"));
+
+            if (weakSignal || highNoise) {
+                isSlowRisk = true;
+                verdict = weakSignal
+                    ? "สัญญาณมือถืออ่อน (" + dbm + " dBm)"
+                    : "คลื่นรบกวน/เสาหนาแน่น (SINR " + sinrDb + " dB)";
+                recommendation = "ย้ายมือถือไปวางใกล้หน้าต่างหรือจุดที่โล่งขึ้น และสลับ Hotspot เป็น 5 GHz";
+            } else if (lowBand5g) {
+                isSlowRisk = true;
+                verdict = "เกาะย่านคลื่นต่ำ " + cellularBand;
+                recommendation = "คลื่น 700/900 MHz ส่งไกลแต่แบนด์วิดท์แคบกว่า n41/n78 (2600/3500 MHz) อาจทำความเร็วได้ไม่เต็มสปีด";
+            } else if (nearby24 >= 8) {
+                isSlowRisk = true;
+                verdict = "ย่าน 2.4 GHz รอบข้างแออัด (" + nearby24 + " AP)";
+                recommendation = "คลื่นมือถือปกติ — แนะนำตั้ง Hotspot เป็นย่าน 5 GHz (และระวัง Bluetooth ชนย่าน 2.4 GHz)";
+            } else {
+                verdict = cellularBand != null
+                    ? "ย่าน " + cellularBand + " ทำงานปกติ"
+                    : networkType + " ทำงานปกติ";
+                recommendation = "หากเปิด Bluetooth ค้างไว้ แนะนำตั้ง Hotspot เป็นย่าน 5 GHz เพื่อลดอาการปิงแกว่ง";
+            }
+        } else {
+            if (nearby24 >= 8) {
+                isSlowRisk = true;
+                verdict = "ย่าน 2.4 GHz รอบข้างหนาแน่น (" + nearby24 + " AP)";
+                recommendation = "แนะนำใช้ย่าน 5 GHz เพื่อลดสัญญาณรบกวน";
+            } else {
+                verdict = networkType + " ทำงานปกติ";
+                recommendation = "สัญญาณอยู่ในเกณฑ์ดี ไม่พบคอขวดจากย่านความถี่";
+            }
+        }
+
+        JSObject obj = new JSObject();
+        obj.put("cellularBand", cellularBand);
+        obj.put("rsrqDb", rsrqDb);
+        obj.put("sinrDb", sinrDb);
+        obj.put("nearby24GhzAps", nearby24);
+        obj.put("nearby5GhzAps", nearby5);
+        obj.put("isSlowRisk", isSlowRisk);
+        obj.put("verdict", verdict);
+        obj.put("recommendation", recommendation);
+        return obj;
+    }
+
+    /** Thailand 5G NR common bands (AIS / GOMO / TRUE / DTAC) */
+    private String decodeNrBand(int nrarfcn) {
+        if (nrarfcn <= 0 || nrarfcn == Integer.MAX_VALUE) return null;
+        if (nrarfcn >= 151600 && nrarfcn <= 160600) return "n28 (700 MHz)";
+        if (nrarfcn >= 499200 && nrarfcn <= 537999) return "n41 (2600 MHz)";
+        if (nrarfcn >= 620000 && nrarfcn <= 653333) return "n78 (3500 MHz)";
+        if (nrarfcn >= 422000 && nrarfcn <= 434000) return "n1 (2100 MHz)";
+        if (nrarfcn >= 361000 && nrarfcn <= 376000) return "n3 (1800 MHz)";
+        return "NR #" + nrarfcn;
+    }
+
+    /** Thailand 4G LTE common bands */
+    private String decodeLteBand(int earfcn) {
+        if (earfcn < 0 || earfcn == Integer.MAX_VALUE) return null;
+        if (earfcn <= 599) return "B1 (2100 MHz)";
+        if (earfcn >= 1200 && earfcn <= 1949) return "B3 (1800 MHz)";
+        if (earfcn >= 3450 && earfcn <= 3799) return "B8 (900 MHz)";
+        if (earfcn >= 9210 && earfcn <= 9659) return "B28 (700 MHz)";
+        if (earfcn >= 38650 && earfcn <= 39649) return "B40 (2300 MHz)";
+        if (earfcn >= 39650 && earfcn <= 41589) return "B41 (2600 MHz)";
+        return "LTE #" + earfcn;
     }
 
     @PluginMethod
@@ -299,7 +673,8 @@ public class PocketRouterPlugin extends Plugin {
                             || name.startsWith("rndis")
                             || name.startsWith("softap")
                             || ip.startsWith("192.168.43.")
-                            || ip.startsWith("192.168.44.");
+                            || ip.startsWith("192.168.44.")
+                            || ip.startsWith("192.168.183.");
                         JSObject item = new JSObject();
                         item.put("name", name);
                         item.put("ipv4", ip);
@@ -313,10 +688,6 @@ public class PocketRouterPlugin extends Plugin {
         return list;
     }
 
-    /**
-     * Returns [clientCount, restrictedFlag (0/1)].
-     * Android 10+ (API 29) restricts reading /proc/net/arp for regular apps.
-     */
     private int[] readArpClients() {
         int count = 0;
         try (BufferedReader br = new BufferedReader(new FileReader("/proc/net/arp"))) {

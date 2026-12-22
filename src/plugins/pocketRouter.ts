@@ -1,10 +1,15 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import type { PermissionStatusResult, RouterSnapshot } from '../types/router';
+import type {
+  ConnectedDevicesResult,
+  PermissionStatusResult,
+  RouterSnapshot
+} from '../types/router';
 
 export interface PocketRouterPlugin {
   checkPermissions(): Promise<PermissionStatusResult>;
   requestPermissions(): Promise<PermissionStatusResult>;
   getRouterSnapshot(): Promise<RouterSnapshot>;
+  scanConnectedDevices(): Promise<ConnectedDevicesResult>;
   setKeepAlive(options: { enabled: boolean }): Promise<{ active: boolean; startedAt: number | null }>;
   openHotspotSettings(): Promise<{ opened: boolean }>;
 }
@@ -32,8 +37,8 @@ const WebFallbackPocketRouter: PocketRouterPlugin = {
       validatedInternet: online,
       transport: online ? 'CELLULAR' : 'NONE',
       networkType: online ? '5G NR (Preview)' : 'Offline',
-      carrierName: online ? 'Browser Preview' : null,
-      dbm: online ? -78 : null,
+      carrierName: online ? 'AIS / GOMO (Preview)' : null,
+      dbm: online ? -94 : null,
       level: online ? 3 : 0,
       quality: online ? 'good' : 'none',
       frequencyMhz: null,
@@ -44,10 +49,46 @@ const WebFallbackPocketRouter: PocketRouterPlugin = {
       clientListRestricted: false,
       keepAliveActive: webKeepAlive,
       keepAliveStartedAt: webKeepAliveStart,
-      batteryPercent: 82,
-      isCharging: true,
+      batteryPercent: 62,
+      isCharging: false,
+      bandDiagnosis: {
+        cellularBand: online ? 'n41 (2600 MHz)' : null,
+        rsrqDb: online ? -10 : null,
+        sinrDb: online ? 14 : null,
+        nearby24GhzAps: 11,
+        nearby5GhzAps: 3,
+        isSlowRisk: true,
+        verdict: '2.4 GHz รอบข้างหนาแน่น (11 AP)',
+        recommendation: 'ตั้ง Hotspot เป็นย่าน 5 GHz เพื่อหนีสัญญาณกวนและไม่ชน Bluetooth'
+      },
       isNative: false,
       timestamp: Date.now()
+    };
+  },
+  async scanConnectedDevices(): Promise<ConnectedDevicesResult> {
+    await new Promise((r) => setTimeout(r, 400));
+    return {
+      hotspotSubnet: '192.168.43.0/24',
+      gatewayIp: '192.168.43.1',
+      devices: [
+        {
+          ip: '192.168.43.24',
+          hostname: 'MacBook-Air.local',
+          mac: null,
+          rttMs: 4,
+          deviceHint: 'macOS / Laptop',
+          source: 'subnet_scan'
+        },
+        {
+          ip: '192.168.43.88',
+          hostname: null,
+          mac: null,
+          rttMs: 9,
+          deviceHint: 'Mobile / Client',
+          source: 'subnet_scan'
+        }
+      ],
+      scannedAt: Date.now()
     };
   },
   async setKeepAlive(options: { enabled: boolean }) {
