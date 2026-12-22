@@ -5,6 +5,8 @@ import {
   ArrowDown,
   ArrowUp,
   BatteryCharging,
+  Bell,
+  BellOff,
   CheckCircle2,
   ExternalLink,
   Laptop,
@@ -12,6 +14,7 @@ import {
   QrCode,
   Radio,
   RefreshCw,
+  RotateCcw,
   Router,
   Search,
   ShieldAlert,
@@ -19,8 +22,10 @@ import {
 } from 'lucide-react';
 import { PocketRouter, isLiveOtaOrigin, isNativeAndroid } from './plugins/pocketRouter';
 import { probeInternetHealth } from './services/internetProbe';
+import { triggerWatchdogAlert } from './services/alertChime';
 import { LatencySparkline } from './components/LatencySparkline';
 import { WifiQrModal } from './components/WifiQrModal';
+import { SpeedTestCard } from './components/SpeedTestCard';
 import type {
   ConnectedDevicesResult,
   PermissionStatusResult,
@@ -29,11 +34,12 @@ import type {
   WifiQrConfig
 } from './types/router';
 
-const APP_VERSION = 'v2.1';
+const APP_VERSION = 'v2.2';
 const POLL_MS = 2500;
 const PROBE_EVERY_TICKS = 2;
 const MAX_PING_POINTS = 18;
 const QR_STORAGE_KEY = 'pocket_router_wifi_qr_v1';
+const CAP_OPTIONS_MB = [0, 1024, 2048, 5120] as const; // Off, 1GB, 2GB, 5GB
 
 const DEFAULT_QR: WifiQrConfig = {
   ssid: '',
@@ -90,6 +96,8 @@ export default function App() {
   const [rxRate, setRxRate] = useState(0);
   const [txRate, setTxRate] = useState(0);
   const [sessionBase, setSessionBase] = useState<{ rx: number; tx: number } | null>(null);
+  const [dataCapMb, setDataCapMb] = useState<number>(0);
+  const [alertEnabled, setAlertEnabled] = useState(false);
   const [scanResult, setScanResult] = useState<ConnectedDevicesResult | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -100,6 +108,7 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const prevSampleRef = useRef<{ rx: number; tx: number; ts: number } | null>(null);
+  const lastAlertAtRef = useRef(0);
   const tickRef = useRef(0);
   const inFlightRef = useRef(false);
 
@@ -145,14 +154,23 @@ export default function App() {
       }
 
       if (probeRes.status === 'fulfilled' && probeRes.value !== null) {
-        setProbe(probeRes.value);
-        setPingHistory((prev) => [...prev.slice(-(MAX_PING_POINTS - 1)), probeRes.value!.latencyMs]);
+        const p = probeRes.value;
+        setProbe(p);
+        setPingHistory((prev) => [...prev.slice(-(MAX_PING_POINTS - 1)), p.latencyMs]);
+
+        if (alertEnabled && (p.status === 'offline' || p.status === 'high_latency')) {
+          const now = Date.now();
+          if (now - lastAlertAtRef.current > 15_000) {
+            lastAlertAtRef.current = now;
+            triggerWatchdogAlert(p.status);
+          }
+        }
       }
     } finally {
       setIsRefreshing(false);
       inFlightRef.current = false;
     }
-  }, [showNotice]);
+  }, [alertEnabled, showNotice]);
 
   const handleScanDevices = useCallback(async () => {
     if (isScanning) return;
@@ -214,6 +232,19 @@ export default function App() {
     }
   };
 
+  const handleResetSession = () => {
+    if (!snapshot) return;
+    setSessionBase({ rx: snapshot.totalRxBytes, tx: snapshot.totalTxBytes });
+    showNotice('รีเซ็ตยอดใช้ข้อมูลรอบนี้แล้ว');
+  };
+
+  const handleCycleCap = () => {
+    const idx = CAP_OPTIONS_MB.indexOf(dataCapMb as (typeof CAP_OPTIONS_MB)[number]);
+    const next = CAP_OPTIONS_MB[(idx + 1) % CAP_OPTIONS_MB.length];
+    setDataCapMb(next);
+    showNotice(next === 0 ? 'ปิดการเตือนโควต้าข้อมูล' : `ตั้งเตือนโควต้าที่ ${next / 1024} GB`);
+  };
+
   const handleRequestPermissions = async () => {
     try {
       const updated = await PocketRouter.requestPermissions();
@@ -244,6 +275,16 @@ export default function App() {
     }
   };
 
+  const handleClearQr = () => {
+    setQrConfig(DEFAULT_QR);
+    try {
+      localStorage.removeItem(QR_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    showNotice('ล้างข้อมูล Wi-Fi QR แล้ว');
+  };
+
   const missingPermission =
     isNativeAndroid() &&
     permissions &&
@@ -259,6 +300,9 @@ export default function App() {
     return Math.max(0, snapshot.totalRxBytes - sessionBase.rx) +
       Math.max(0, snapshot.totalTxBytes - sessionBase.tx);
   }, [snapshot, sessionBase]);
+
+  const capProgressPct =
+    dataCapMb > 0 ? Math.min(100, Math.round((sessionTotalBytes / (dataCapMb * 1_048_576)) * 100)) : 0;
 
   const probeBadge = useMemo(() => {
     if (probe.status === 'online') {
@@ -276,6 +320,10 @@ export default function App() {
   const active = snapshot?.keepAliveActive ?? false;
   const diag = snapshot?.bandDiagnosis;
   const otaActive = isLiveOtaOrigin();
+  const speedLabel =
+    diag?.cellularBand
+      ? `${snapshot?.networkType ?? '5G'} ${diag.cellularBand.split(' ')[0]}`
+      : snapshot?.networkType ?? 'Network';
 
   return (
     <div className="safe-area-shell mx-auto flex min-h-full max-w-md flex-col gap-3">
@@ -380,12 +428,42 @@ export default function App() {
             <div className="mt-0.5 text-[13px] font-semibold tabular-nums">{formatRate(txRate)}</div>
           </div>
           <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
-            <div className="text-[10px] text-[var(--hig-secondary)]">ใช้ไปรอบนี้</div>
+            <div className="flex items-center justify-between text-[10px] text-[var(--hig-secondary)]">
+              <span>ใช้ไปรอบนี้</span>
+              <button
+                type="button"
+                onClick={handleResetSession}
+                aria-label="รีเซ็ตยอดใช้ข้อมูล"
+                className="text-[var(--hig-blue)]"
+              >
+                <RotateCcw className="h-3 w-3" />
+              </button>
+            </div>
             <div className="mt-0.5 text-[13px] font-semibold tabular-nums">
               {formatBytes(sessionTotalBytes)}
             </div>
           </div>
         </div>
+
+        {/* Optional Data Cap Bar */}
+        <div className="mt-2.5 flex items-center justify-between text-[11px] text-[var(--hig-secondary)]">
+          <button type="button" onClick={handleCycleCap} className="font-medium text-[var(--hig-blue)]">
+            {dataCapMb > 0 ? `โควต้าเตือน: ${dataCapMb / 1024} GB (${capProgressPct}%)` : '+ ตั้งโควต้าเตือนข้อมูล'}
+          </button>
+          {dataCapMb > 0 && capProgressPct >= 80 && (
+            <span className="font-semibold text-[#FF3B30]">ใกล้เต็มโควต้า!</span>
+          )}
+        </div>
+        {dataCapMb > 0 && (
+          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.12]">
+            <div
+              className={`h-full rounded-full transition-all ${
+                capProgressPct >= 90 ? 'bg-[#FF3B30]' : capProgressPct >= 70 ? 'bg-[#FF9500]' : 'bg-[#34C759]'
+              }`}
+              style={{ width: `${capProgressPct}%` }}
+            />
+          </div>
+        )}
       </section>
 
       {/* Card 2: Band & Slowness Diagnosis (Locked to Active Data SIM) */}
@@ -518,17 +596,39 @@ export default function App() {
         )}
       </section>
 
-      {/* Card 4: Internet Watchdog & Ping */}
+      {/* Card 4: Quick Speed & Jitter Test */}
+      <SpeedTestCard networkLabel={speedLabel} />
+
+      {/* Card 5: Internet Watchdog & Ping */}
       <section className="hig-card rounded-[22px] p-4 shadow-sm">
         <div className="mb-2 flex items-center justify-between">
           <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--hig-secondary)]">
             <Activity className="h-4 w-4 text-[var(--hig-blue)]" />
             <span>Internet Watchdog</span>
           </div>
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${probeBadge.cls}`}>
-            <span className={`h-1.5 w-1.5 rounded-full ${probeBadge.dot}`} />
-            {probeBadge.text}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !alertEnabled;
+                setAlertEnabled(next);
+                showNotice(next ? 'เปิดเสียง/สั่นเตือนเมื่อเน็ตหลุดหรือหน่วง' : 'ปิดการแจ้งเตือนแล้ว');
+              }}
+              aria-label="สลับเสียงเตือน Watchdog"
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                alertEnabled
+                  ? 'bg-[#FF9500]/16 text-[#B25000] dark:text-[#FF9F0A]'
+                  : 'bg-black/[0.05] text-[var(--hig-secondary)] dark:bg-white/[0.08]'
+              }`}
+            >
+              {alertEnabled ? <Bell className="h-3 w-3" /> : <BellOff className="h-3 w-3" />}
+              <span>{alertEnabled ? 'เตือนเปิด' : 'เงียบ'}</span>
+            </button>
+            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${probeBadge.cls}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${probeBadge.dot}`} />
+              {probeBadge.text}
+            </span>
+          </div>
         </div>
 
         <div className="mb-2 flex items-baseline justify-between">
@@ -553,14 +653,25 @@ export default function App() {
             {notice}
           </span>
         ) : (
-          <span>
-            อัปเดตล่าสุด{' '}
-            {new Date(snapshot?.timestamp ?? probe.checkedAt).toLocaleTimeString('th-TH', {
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit'
-            })}
-          </span>
+          <div className="flex items-center justify-center gap-2">
+            <span>
+              อัปเดตล่าสุด{' '}
+              {new Date(snapshot?.timestamp ?? probe.checkedAt).toLocaleTimeString('th-TH', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+              })}
+            </span>
+            {otaActive && (
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="font-medium text-[var(--hig-blue)]"
+              >
+                • โหลด OTA ใหม่
+              </button>
+            )}
+          </div>
         )}
       </footer>
 
@@ -569,6 +680,7 @@ export default function App() {
         onClose={() => setQrOpen(false)}
         config={qrConfig}
         onSave={handleSaveQr}
+        onClear={handleClearQr}
       />
     </div>
   );

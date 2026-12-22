@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { QrCode, X } from 'lucide-react';
+import { QrCode, Trash2, X } from 'lucide-react';
 import type { WifiQrConfig } from '../types/router';
 
 interface WifiQrModalProps {
@@ -8,13 +8,14 @@ interface WifiQrModalProps {
   onClose: () => void;
   config: WifiQrConfig;
   onSave: (next: WifiQrConfig) => void;
+  onClear: () => void;
 }
 
 function escapeWifiField(val: string): string {
   return val.replace(/([\\;,:"])/g, '\\$1');
 }
 
-export function WifiQrModal({ open, onClose, config, onSave }: WifiQrModalProps) {
+export function WifiQrModal({ open, onClose, config, onSave, onClear }: WifiQrModalProps) {
   const [ssid, setSsid] = useState(config.ssid);
   const [password, setPassword] = useState(config.password);
   const [encryption, setEncryption] = useState<'WPA' | 'nopass'>(config.encryption);
@@ -46,6 +47,13 @@ export function WifiQrModal({ open, onClose, config, onSave }: WifiQrModalProps)
   const handleSave = () => {
     onSave({ ssid: ssid.trim(), password, encryption });
     onClose();
+  };
+
+  const handleClear = () => {
+    setSsid('');
+    setPassword('');
+    setEncryption('WPA');
+    onClear();
   };
 
   return (
@@ -116,13 +124,26 @@ export function WifiQrModal({ open, onClose, config, onSave }: WifiQrModalProps)
             />
           )}
 
-          <button
-            type="button"
-            onClick={handleSave}
-            className="w-full rounded-2xl bg-[#007AFF] py-2.5 text-[14px] font-semibold text-white active:scale-[0.98]"
-          >
-            บันทึกค่าไว้ในเครื่อง
-          </button>
+          <div className="flex gap-2">
+            {(ssid || password) && (
+              <button
+                type="button"
+                onClick={handleClear}
+                aria-label="ล้างค่าที่บันทึก"
+                className="flex items-center justify-center gap-1 rounded-2xl bg-[#FF3B30]/12 px-3.5 py-2.5 text-[13px] font-semibold text-[#FF3B30] active:scale-[0.98]"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>ล้างค่า</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleSave}
+              className="flex-1 rounded-2xl bg-[#007AFF] py-2.5 text-[14px] font-semibold text-white active:scale-[0.98]"
+            >
+              บันทึกค่าไว้ในเครื่อง
+            </button>
+          </div>
         </div>
       </div>
     </div>
