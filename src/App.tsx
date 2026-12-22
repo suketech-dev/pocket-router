@@ -305,6 +305,12 @@ export default function App() {
     }
   }, [showNotice]);
 
+  const sessionTotalBytes = useMemo(() => {
+    if (!snapshot || !sessionBase) return 0;
+    return Math.max(0, snapshot.totalRxBytes - sessionBase.rx) +
+      Math.max(0, snapshot.totalTxBytes - sessionBase.tx);
+  }, [snapshot, sessionBase]);
+
   const pushCloudNow = useCallback(async (manual = false) => {
     if (!snapshot) {
       if (manual) showNotice('ยังไม่มีข้อมูลสถานะสำหรับซิงก์');
@@ -457,11 +463,6 @@ export default function App() {
     };
   }, [refresh, runPatchCheck]);
 
-  const sessionTotalBytes = useMemo(() => {
-    if (!snapshot || !sessionBase) return 0;
-    return Math.max(0, snapshot.totalRxBytes - sessionBase.rx) +
-      Math.max(0, snapshot.totalTxBytes - sessionBase.tx);
-  }, [snapshot, sessionBase]);
 
   const capProgressPct =
     dataCapMb > 0 ? Math.min(100, Math.round((sessionTotalBytes / (dataCapMb * 1_048_576)) * 100)) : 0;
