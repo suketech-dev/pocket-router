@@ -258,7 +258,7 @@ export function WifiQrModal({
             <button
               type="button"
               onClick={handleClear}
-              className={`flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg text-[12px] font-medium ${
+              className={`flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg text-[12px] font-medium ${
                 confirmClear
                   ? 'border border-[var(--v-red)]/35 bg-[var(--v-red)]/10 text-[var(--v-red)]'
                   : 'text-[var(--v-muted)]'
@@ -300,7 +300,7 @@ export function WifiQrModal({
                   role="tab"
                   aria-selected={encryption === 'WPA'}
                   onClick={() => setEncryption('WPA')}
-                  className={`min-h-[36px] border-b-2 font-medium transition ${
+                  className={`min-h-[44px] border-b-2 font-medium transition ${
                     encryption === 'WPA'
                       ? 'border-[var(--v-fg)] text-[var(--v-fg)]'
                       : 'border-transparent text-[var(--v-muted)]'
@@ -313,7 +313,7 @@ export function WifiQrModal({
                   role="tab"
                   aria-selected={encryption === 'nopass'}
                   onClick={() => setEncryption('nopass')}
-                  className={`min-h-[36px] border-b-2 font-medium transition ${
+                  className={`min-h-[44px] border-b-2 font-medium transition ${
                     encryption === 'nopass'
                       ? 'border-[var(--v-fg)] text-[var(--v-fg)]'
                       : 'border-transparent text-[var(--v-muted)]'
@@ -344,7 +344,7 @@ export function WifiQrModal({
                 </div>
               )}
 
-              <label className="flex min-h-[40px] cursor-pointer items-center justify-between rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2 text-[12px]">
+              <label className="flex min-h-[44px] cursor-pointer items-center justify-between rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2 text-[12px]">
                 <span className="flex items-center gap-1.5 font-medium">
                   <Lock className="h-3.5 w-3.5 text-[var(--v-fg)]" />
                   <span>เข้ารหัสด้วย PIN (AES-256-GCM)</span>
