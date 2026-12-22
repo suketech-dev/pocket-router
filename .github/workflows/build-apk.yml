@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      ota_url:
+        description: 'Optional Vercel OTA URL (e.g. https://pocket-router.vercel.app)'
+        required: false
+        default: ''
 
 jobs:
   build-apk:
@@ -30,7 +35,9 @@ jobs:
           npm run typecheck
           npm run build
 
-      - name: Initialize Capacitor Android & merge custom Java plugin
+      - name: Initialize Capacitor Android & sync (with Instant OTA if configured)
+        env:
+          CAP_SERVER_URL: ${{ github.event.inputs.ota_url || vars.OTA_URL }}
         run: |
           if [ ! -f android/gradlew ]; then
             mkdir -p /tmp/pr-native
@@ -40,6 +47,7 @@ jobs:
             cp -r /tmp/pr-native/* android/app/src/main/
             rm -rf /tmp/pr-native
           fi
+          echo "Using CAP_SERVER_URL=${CAP_SERVER_URL:-<local bundle>}"
           npx cap sync android
 
       - name: Build Debug APK

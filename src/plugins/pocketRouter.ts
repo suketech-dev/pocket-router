@@ -37,8 +37,14 @@ const WebFallbackPocketRouter: PocketRouterPlugin = {
       validatedInternet: online,
       transport: online ? 'CELLULAR' : 'NONE',
       networkType: online ? '5G NR (Preview)' : 'Offline',
-      carrierName: online ? 'AIS / GOMO (Preview)' : null,
-      dbm: online ? -94 : null,
+      carrierName: online ? 'AIS' : null,
+      dataSimSlot: online ? 1 : null,
+      dataSimLabel: online ? 'SIM 1 • GOMO (AIS)' : null,
+      simSlots: [
+        { slotIndex: 1, displayName: 'GOMO', carrierName: 'AIS', isDataSim: true },
+        { slotIndex: 2, displayName: 'TRUE', carrierName: 'TRUE-H', isDataSim: false }
+      ],
+      dbm: online ? -92 : null,
       level: online ? 3 : 0,
       quality: online ? 'good' : 'none',
       frequencyMhz: null,
@@ -78,14 +84,6 @@ const WebFallbackPocketRouter: PocketRouterPlugin = {
           rttMs: 4,
           deviceHint: 'macOS / Laptop',
           source: 'subnet_scan'
-        },
-        {
-          ip: '192.168.43.88',
-          hostname: null,
-          mac: null,
-          rttMs: 9,
-          deviceHint: 'Mobile / Client',
-          source: 'subnet_scan'
         }
       ],
       scannedAt: Date.now()
@@ -103,6 +101,12 @@ const WebFallbackPocketRouter: PocketRouterPlugin = {
 
 export const isNativeAndroid = (): boolean =>
   Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+
+export const isLiveOtaOrigin = (): boolean =>
+  isNativeAndroid() &&
+  typeof window !== 'undefined' &&
+  window.location.hostname !== 'localhost' &&
+  window.location.hostname !== '127.0.0.1';
 
 export const PocketRouter: PocketRouterPlugin = isNativeAndroid()
   ? NativePocketRouter

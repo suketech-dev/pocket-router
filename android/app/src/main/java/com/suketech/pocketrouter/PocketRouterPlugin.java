@@ -24,6 +24,8 @@ import android.telephony.CellSignalStrength;
 import android.telephony.CellSignalStrengthLte;
 import android.telephony.CellSignalStrengthNr;
 import android.telephony.SignalStrength;
+import android.telephony.SubscriptionInfo;
+import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
@@ -118,6 +120,9 @@ public class PocketRouterPlugin extends Plugin {
 
         String networkType = "Offline";
         String carrierName = null;
+        Integer dataSimSlot = null;
+        String dataSimLabel = null;
+        JSArray simSlots = new JSArray();
         Integer dbm = null;
         Integer rsrqDb = null;
         Integer sinrDb = null;
@@ -127,6 +132,52 @@ public class PocketRouterPlugin extends Plugin {
 
         boolean hasPhonePerm = getPermissionState("phoneState") == PermissionState.GRANTED;
         boolean hasLocationPerm = getPermissionState("location") == PermissionState.GRANTED;
+
+        // Always resolve Dual-SIM metadata & Active Mobile Data Subscription ID
+        int dataSubId = resolveActiveDataSubId();
+        String dataSimMccMnc = null;
+
+        if (hasPhonePerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+            try {
+                SubscriptionManager sm = (SubscriptionManager) ctx.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
+                if (sm != null) {
+                    List<SubscriptionInfo> subs = sm.getActiveSubscriptionInfoList();
+                    if (subs != null) {
+                        for (SubscriptionInfo sub : subs) {
+                            boolean isData = sub.getSubscriptionId() == dataSubId;
+                            int slot1Based = sub.getSimSlotIndex() + 1;
+                            String disp = sub.getDisplayName() != null ? sub.getDisplayName().toString().trim() : "";
+                            String carr = sub.getCarrierName() != null ? sub.getCarrierName().toString().trim() : "";
+
+                            JSObject sObj = new JSObject();
+                            sObj.put("slotIndex", slot1Based);
+                            sObj.put("displayName", !disp.isEmpty() ? disp : carr);
+                            sObj.put("carrierName", carr);
+                            sObj.put("isDataSim", isData);
+                            simSlots.put(sObj);
+
+                            if (isData) {
+                                dataSimSlot = slot1Based;
+                                carrierName = !carr.isEmpty() ? carr : (!disp.isEmpty() ? disp : null);
+                                if (!disp.isEmpty() && !carr.isEmpty() && !disp.equalsIgnoreCase(carr)) {
+                                    dataSimLabel = "SIM " + slot1Based + " • " + disp + " (" + carr + ")";
+                                } else {
+                                    dataSimLabel = "SIM " + slot1Based + " • " + (!disp.isEmpty() ? disp : carr);
+                                }
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    String mcc = sub.getMccString();
+                                    String mnc = sub.getMncString();
+                                    if (mcc != null && mnc != null) {
+                                        dataSimMccMnc = mcc + mnc;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
 
         if ("WIFI".equals(transport)) {
             networkType = "Wi-Fi";
@@ -161,19 +212,34 @@ public class PocketRouterPlugin extends Plugin {
             }
         } else if ("CELLULAR".equals(transport)) {
             try {
-                TelephonyManager tm = (TelephonyManager) ctx.getSystemService(Context.TELEPHONY_SERVICE);
-                if (tm != null) {
-                    String op = tm.getNetworkOperatorName();
-                    if (op != null && !op.isEmpty()) carrierName = op;
+                TelephonyManager baseTm = (TelephonyManager) ctx.getSystemService(Context.TELEPHONY_SERVICE);
+                // CRITICAL DUAL-SIM FIX: Bind TelephonyManager strictly to the Active Data SIM!
+                TelephonyManager dataTm = baseTm;
+                if (baseTm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+                    && dataSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                    dataTm = baseTm.createForSubscriptionId(dataSubId);
+                }
+
+                if (dataTm != null) {
+                    if (carrierName == null) {
+                        String op = dataTm.getNetworkOperatorName();
+                        if (op != null && !op.isEmpty()) carrierName = op;
+                    }
+                    if (dataSimMccMnc == null) {
+                        String netOp = dataTm.getNetworkOperator();
+                        if (netOp != null && netOp.length() >= 5) {
+                            dataSimMccMnc = netOp;
+                        }
+                    }
 
                     if (hasPhonePerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                        networkType = mapDataNetworkType(tm.getDataNetworkType());
+                        networkType = mapDataNetworkType(dataTm.getDataNetworkType());
                     } else {
                         networkType = "Mobile Data";
                     }
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        SignalStrength sig = tm.getSignalStrength();
+                        SignalStrength sig = dataTm.getSignalStrength();
                         if (sig != null) {
                             level = Math.max(0, Math.min(4, sig.getLevel()));
                             for (CellSignalStrength css : sig.getCellSignalStrengths()) {
@@ -187,7 +253,6 @@ public class PocketRouterPlugin extends Plugin {
                                     if (dbm == null && lte.getRsrp() != Integer.MAX_VALUE) dbm = lte.getRsrp();
                                     if (rsrqDb == null && lte.getRsrq() != Integer.MAX_VALUE) rsrqDb = lte.getRsrq();
                                     if (sinrDb == null && lte.getRssnr() != Integer.MAX_VALUE) {
-                                        // Android reports RSSNR in dB (or 0.1 dB on older HALs); normalize if > 50
                                         int rawSnr = lte.getRssnr();
                                         sinrDb = Math.abs(rawSnr) > 50 ? Math.round(rawSnr / 10f) : rawSnr;
                                     }
@@ -196,29 +261,57 @@ public class PocketRouterPlugin extends Plugin {
                         }
                     }
 
-                    // Decode exact 5G NR / 4G LTE band from registered CellInfo
+                    // Filter registered cells strictly by Active Data SIM's MCC+MNC so SIM 2 does not leak in
                     if (hasLocationPerm) {
-                        List<CellInfo> cells = tm.getAllCellInfo();
+                        List<CellInfo> cells = dataTm.getAllCellInfo();
                         if (cells != null) {
+                            String fallbackBand = null;
                             for (CellInfo ci : cells) {
                                 if (!ci.isRegistered()) continue;
+
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ci instanceof CellInfoNr) {
                                     CellIdentityNr idNr = (CellIdentityNr) ((CellInfoNr) ci).getCellIdentity();
-                                    int nrarfcn = idNr.getNrarfcn();
-                                    String decoded = decodeNrBand(nrarfcn);
+                                    String cellOp = safeConcat(idNr.getMccString(), idNr.getMncString());
+                                    String decoded = decodeNrBand(idNr.getNrarfcn());
                                     if (decoded != null) {
-                                        cellularBand = decoded;
-                                        break;
+                                        if (matchesOperator(dataSimMccMnc, cellOp)) {
+                                            cellularBand = decoded;
+                                            // Also refine dBm/RSRQ/SINR from exact matching NR cell if missing
+                                            CellSignalStrengthNr nrSig = (CellSignalStrengthNr) ((CellInfoNr) ci).getCellSignalStrength();
+                                            if (dbm == null && nrSig.getSsRsrp() != Integer.MAX_VALUE) dbm = nrSig.getSsRsrp();
+                                            if (rsrqDb == null && nrSig.getSsRsrq() != Integer.MAX_VALUE) rsrqDb = nrSig.getSsRsrq();
+                                            if (sinrDb == null && nrSig.getSsSinr() != Integer.MAX_VALUE) sinrDb = nrSig.getSsSinr();
+                                            break;
+                                        } else if (fallbackBand == null) {
+                                            fallbackBand = decoded;
+                                        }
                                     }
                                 } else if (ci instanceof CellInfoLte) {
                                     CellIdentityLte idLte = ((CellInfoLte) ci).getCellIdentity();
+                                    String cellOp = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                                        ? safeConcat(idLte.getMccString(), idLte.getMncString())
+                                        : null;
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                                         String decoded = decodeLteBand(idLte.getEarfcn());
-                                        if (decoded != null && cellularBand == null) {
-                                            cellularBand = decoded;
+                                        if (decoded != null) {
+                                            if (matchesOperator(dataSimMccMnc, cellOp)) {
+                                                if (cellularBand == null) cellularBand = decoded;
+                                                CellSignalStrengthLte lteSig = ((CellInfoLte) ci).getCellSignalStrength();
+                                                if (dbm == null && lteSig.getRsrp() != Integer.MAX_VALUE) dbm = lteSig.getRsrp();
+                                                if (rsrqDb == null && lteSig.getRsrq() != Integer.MAX_VALUE) rsrqDb = lteSig.getRsrq();
+                                                if (sinrDb == null && lteSig.getRssnr() != Integer.MAX_VALUE) {
+                                                    int rawSnr = lteSig.getRssnr();
+                                                    sinrDb = Math.abs(rawSnr) > 50 ? Math.round(rawSnr / 10f) : rawSnr;
+                                                }
+                                            } else if (fallbackBand == null) {
+                                                fallbackBand = decoded;
+                                            }
                                         }
                                     }
                                 }
+                            }
+                            if (cellularBand == null) {
+                                cellularBand = fallbackBand;
                             }
                         }
                     }
@@ -231,7 +324,6 @@ public class PocketRouterPlugin extends Plugin {
             level = 4;
         }
 
-        // Scan nearby 2.4 GHz vs 5 GHz Wi-Fi congestion (passive cached scan results)
         int[] wifiCongestion = readNearbyWifiCongestion(ctx, hasLocationPerm);
 
         JSObject bandDiagnosis = buildBandDiagnosis(
@@ -276,6 +368,9 @@ public class PocketRouterPlugin extends Plugin {
         result.put("transport", transport);
         result.put("networkType", networkType);
         result.put("carrierName", carrierName);
+        result.put("dataSimSlot", dataSimSlot);
+        result.put("dataSimLabel", dataSimLabel);
+        result.put("simSlots", simSlots);
         result.put("dbm", dbm);
         result.put("level", level);
         result.put("quality", quality);
@@ -297,11 +392,28 @@ public class PocketRouterPlugin extends Plugin {
         call.resolve(result);
     }
 
-    /**
-     * Non-root connected device discovery for Mobile Hotspot:
-     * Finds the active AP interface (swlan0/ap0/192.168.x.1) and scans its /24 subnet
-     * in parallel using reachability + fast TCP port probes, merged with `ip neigh` when available.
-     */
+    private int resolveActiveDataSubId() {
+        int subId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            subId = SubscriptionManager.getActiveDataSubscriptionId();
+        }
+        if (subId == SubscriptionManager.INVALID_SUBSCRIPTION_ID
+            && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            subId = SubscriptionManager.getDefaultDataSubscriptionId();
+        }
+        return subId;
+    }
+
+    private String safeConcat(String a, String b) {
+        if (a == null || b == null) return null;
+        return a + b;
+    }
+
+    private boolean matchesOperator(String targetMccMnc, String cellMccMnc) {
+        if (targetMccMnc == null || cellMccMnc == null) return true;
+        return targetMccMnc.equals(cellMccMnc);
+    }
+
     @PluginMethod
     public void scanConnectedDevices(PluginCall call) {
         Executors.newSingleThreadExecutor().execute(() -> {
@@ -325,7 +437,6 @@ public class PocketRouterPlugin extends Plugin {
             String prefix = octets[0] + "." + octets[1] + "." + octets[2] + ".";
             String subnet = prefix + "0/24";
 
-            // Optional MAC lookup map from `ip neigh` (best-effort on Android 11+)
             Map<String, String> neighMacs = readIpNeighMap(prefix);
 
             ExecutorService pool = Executors.newFixedThreadPool(36);
@@ -334,7 +445,6 @@ public class PocketRouterPlugin extends Plugin {
             for (int host = 1; host <= 254; host++) {
                 final String ip = prefix + host;
                 if (ip.equals(gatewayIp)) continue;
-
                 Callable<JSObject> task = () -> probeHost(ip, neighMacs.get(ip));
                 futures.add(pool.submit(task));
             }
@@ -584,7 +694,6 @@ public class PocketRouterPlugin extends Plugin {
         return obj;
     }
 
-    /** Thailand 5G NR common bands (AIS / GOMO / TRUE / DTAC) */
     private String decodeNrBand(int nrarfcn) {
         if (nrarfcn <= 0 || nrarfcn == Integer.MAX_VALUE) return null;
         if (nrarfcn >= 151600 && nrarfcn <= 160600) return "n28 (700 MHz)";
@@ -595,7 +704,6 @@ public class PocketRouterPlugin extends Plugin {
         return "NR #" + nrarfcn;
     }
 
-    /** Thailand 4G LTE common bands */
     private String decodeLteBand(int earfcn) {
         if (earfcn < 0 || earfcn == Integer.MAX_VALUE) return null;
         if (earfcn <= 599) return "B1 (2100 MHz)";

@@ -17,7 +17,7 @@ import {
   ShieldAlert,
   Users
 } from 'lucide-react';
-import { PocketRouter, isNativeAndroid } from './plugins/pocketRouter';
+import { PocketRouter, isLiveOtaOrigin, isNativeAndroid } from './plugins/pocketRouter';
 import { probeInternetHealth } from './services/internetProbe';
 import { LatencySparkline } from './components/LatencySparkline';
 import { WifiQrModal } from './components/WifiQrModal';
@@ -29,6 +29,7 @@ import type {
   WifiQrConfig
 } from './types/router';
 
+const APP_VERSION = 'v2.1';
 const POLL_MS = 2500;
 const PROBE_EVERY_TICKS = 2;
 const MAX_PING_POINTS = 18;
@@ -274,6 +275,7 @@ export default function App() {
 
   const active = snapshot?.keepAliveActive ?? false;
   const diag = snapshot?.bandDiagnosis;
+  const otaActive = isLiveOtaOrigin();
 
   return (
     <div className="safe-area-shell mx-auto flex min-h-full max-w-md flex-col gap-3">
@@ -290,7 +292,7 @@ export default function App() {
           <div>
             <h1 className="text-[20px] font-semibold leading-tight tracking-tight">Pocket Router</h1>
             <p className="text-[11px] text-[var(--hig-secondary)]">
-              {isNativeAndroid() ? 'v2 • Band & Client Diagnostics' : 'Web Preview Mode'}
+              {APP_VERSION} • {otaActive ? 'Instant OTA' : isNativeAndroid() ? 'Local Bundle' : 'Web Preview'}
             </p>
           </div>
         </div>
@@ -325,7 +327,7 @@ export default function App() {
         >
           <ShieldAlert className="h-4 w-4 shrink-0" />
           <span className="flex-1 leading-snug">
-            อนุญาตสิทธิ์โทรศัพท์และตำแหน่งเพื่ออ่านย่าน 5G/4G (n28/n41/n78) และสแกนย่าน Wi-Fi
+            อนุญาตสิทธิ์โทรศัพท์และตำแหน่งเพื่อล็อกอ่านเฉพาะซิม Data (SIM 1/2) และย่าน 5G/4G
           </span>
           <span className="font-semibold">อนุญาต</span>
         </button>
@@ -386,15 +388,15 @@ export default function App() {
         </div>
       </section>
 
-      {/* Card 2: Band & Slowness Diagnosis */}
+      {/* Card 2: Band & Slowness Diagnosis (Locked to Active Data SIM) */}
       <section className="hig-card rounded-[22px] p-4 shadow-sm">
-        <div className="mb-2.5 flex items-center justify-between">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--hig-secondary)]">
             <Radio className="h-4 w-4 text-[var(--hig-blue)]" />
-            <span>ย่านสัญญาณ & วิเคราะห์ความช้า</span>
+            <span>ย่านสัญญาณ & ความช้า</span>
           </div>
-          <span className="text-[11px] font-medium text-[var(--hig-secondary)]">
-            {snapshot?.carrierName ?? snapshot?.networkType ?? '—'}
+          <span className="truncate rounded-full bg-[#007AFF]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#007AFF] dark:text-[#0A84FF]">
+            {snapshot?.dataSimLabel ?? snapshot?.carrierName ?? snapshot?.networkType ?? '—'}
           </span>
         </div>
 
@@ -420,7 +422,7 @@ export default function App() {
 
         <div className="grid grid-cols-3 gap-2">
           <div className="rounded-xl bg-black/[0.03] px-2.5 py-2 dark:bg-white/[0.05]">
-            <div className="text-[10px] text-[var(--hig-secondary)]">ย่านมือถือ</div>
+            <div className="text-[10px] text-[var(--hig-secondary)]">ย่านซิมเน็ต</div>
             <div className="mt-0.5 truncate text-[12px] font-semibold">
               {diag?.cellularBand ?? snapshot?.networkType ?? '—'}
             </div>

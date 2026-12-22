@@ -14,6 +14,13 @@ export interface NetworkInterfaceInfo {
   isHotspotLike: boolean;
 }
 
+export interface SimSlotSummary {
+  slotIndex: number; // 1-based (SIM 1, SIM 2)
+  displayName: string;
+  carrierName: string;
+  isDataSim: boolean;
+}
+
 export interface ConnectedDevice {
   ip: string;
   hostname: string | null;
@@ -32,21 +39,13 @@ export interface ConnectedDevicesResult {
 }
 
 export interface BandDiagnosis {
-  /** e.g. "n41 (2600 MHz)", "n28 (700 MHz)", "B3 (1800 MHz)" */
   cellularBand: string | null;
-  /** Signal quality metric in dB (higher is better; < -12 dB = congested) */
   rsrqDb: number | null;
-  /** Signal-to-Noise ratio in dB (< 5 dB = high interference / slow) */
   sinrDb: number | null;
-  /** Count of nearby competing Wi-Fi APs on 2.4 GHz */
   nearby24GhzAps: number;
-  /** Count of nearby competing Wi-Fi APs on 5 GHz */
   nearby5GhzAps: number;
-  /** Whether band/congestion is likely slowing down the connection */
   isSlowRisk: boolean;
-  /** Short Thai diagnosis headline */
   verdict: string;
-  /** Concrete recommendation in Thai */
   recommendation: string;
 }
 
@@ -56,6 +55,12 @@ export interface RouterSnapshot {
   transport: ConnectionTransport;
   networkType: string;
   carrierName: string | null;
+  /** 1-based slot of the active Mobile Data SIM (e.g. 1 = SIM 1, 2 = SIM 2) */
+  dataSimSlot: number | null;
+  /** Friendly label of the active Mobile Data SIM (e.g. "SIM 1 • GOMO") */
+  dataSimLabel: string | null;
+  /** All active SIMs detected on the device */
+  simSlots: SimSlotSummary[];
   dbm: number | null;
   level: number;
   quality: SignalQuality;
