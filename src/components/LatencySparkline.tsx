@@ -10,8 +10,8 @@ export function LatencySparkline({ values }: LatencySparklineProps) {
 
   if (valid.length < 2) {
     return (
-      <div className="flex h-16 items-center justify-center rounded-lg border border-dashed border-[var(--v-border)] bg-[var(--v-surface-2)] font-mono text-[11px] text-[var(--v-muted)]">
-        Collecting latency telemetry...
+      <div className="flex h-16 items-center justify-center rounded-lg border border-dashed border-[var(--v-border)] bg-[var(--v-surface-2)] text-[12px] text-[var(--v-muted)]">
+        กำลังเก็บค่า Ping เพื่อแสดงแนวโน้ม...
       </div>
     );
   }
@@ -33,7 +33,6 @@ export function LatencySparkline({ values }: LatencySparklineProps) {
     return { x, y, failed: val === null };
   });
 
-  // Smooth cubic bezier curve
   const linePath = points.reduce((acc, p, i, arr) => {
     if (i === 0) return `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
     const prev = arr[i - 1];
@@ -50,7 +49,7 @@ export function LatencySparkline({ values }: LatencySparklineProps) {
   return (
     <div className="overflow-hidden rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)]">
       <div className="px-2.5 pt-2">
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-12 w-full overflow-visible" aria-label="Ping latency chart">
+        <svg viewBox={`0 0 ${width} ${height}`} className="h-12 w-full overflow-visible" aria-label="กราฟค่า Ping">
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={color} stopOpacity="0.28" />
@@ -66,18 +65,18 @@ export function LatencySparkline({ values }: LatencySparklineProps) {
           <circle cx={last.x} cy={last.y} r="2.8" fill={color} />
         </svg>
       </div>
-      <div className="grid grid-cols-3 divide-x divide-[var(--v-border)] border-t border-[var(--v-border)] bg-[var(--v-surface)]/70 py-1 text-center font-mono text-[11px] tabular-nums">
+      <div className="grid grid-cols-3 divide-x divide-[var(--v-border)] border-t border-[var(--v-border)] bg-[var(--v-surface)]/75 py-1.5 text-center text-[11px]">
         <div>
-          <span className="text-[var(--v-muted)]">min </span>
-          <span className="font-medium text-[var(--v-fg)]">{minVal}ms</span>
+          <span className="text-[var(--v-muted)]">ต่ำสุด </span>
+          <span className="font-mono font-medium tabular-nums text-[var(--v-fg)]">{minVal}ms</span>
         </div>
         <div>
-          <span className="text-[var(--v-muted)]">avg </span>
-          <span className="font-medium text-[var(--v-fg)]">{avgVal}ms</span>
+          <span className="text-[var(--v-muted)]">เฉลี่ย </span>
+          <span className="font-mono font-medium tabular-nums text-[var(--v-fg)]">{avgVal}ms</span>
         </div>
         <div>
-          <span className="text-[var(--v-muted)]">peak </span>
-          <span className="font-medium text-[var(--v-fg)]">{maxVal}ms</span>
+          <span className="text-[var(--v-muted)]">สูงสุด </span>
+          <span className="font-mono font-medium tabular-nums text-[var(--v-fg)]">{maxVal}ms</span>
         </div>
       </div>
     </div>

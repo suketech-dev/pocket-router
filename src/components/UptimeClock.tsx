@@ -25,8 +25,12 @@ export function UptimeClock({ active, startedAt }: UptimeClockProps) {
   }, [active, startedAt]);
 
   return (
-    <div className="mt-0.5 font-mono text-[22px] font-semibold tracking-tight tabular-nums text-[var(--v-fg)]">
-      {active ? formatUptime(startedAt, now) : 'Standby'}
+    <div
+      className={`mt-1 text-[23px] font-semibold leading-snug tracking-tight text-[var(--v-fg)] ${
+        active ? 'font-mono tabular-nums' : ''
+      }`}
+    >
+      {active ? formatUptime(startedAt, now) : 'พร้อมใช้งาน'}
     </div>
   );
 }

@@ -7,6 +7,7 @@
   --v-bg: #fafafa;
   --v-surface: #ffffff;
   --v-surface-2: #f4f4f5;
+  --v-nav-bg: rgba(255, 255, 255, 0.88);
   --v-border: #e4e4e7;
   --v-border-strong: #d4d4d8;
   --v-fg: #09090b;
@@ -28,6 +29,7 @@
     --v-bg: #000000;
     --v-surface: #0a0a0c;
     --v-surface-2: #111114;
+    --v-nav-bg: rgba(10, 10, 12, 0.88);
     --v-border: rgba(255, 255, 255, 0.1);
     --v-border-strong: rgba(255, 255, 255, 0.18);
     --v-fg: #fafafa;
@@ -49,7 +51,8 @@ html,
 body,
 #root {
   min-height: 100%;
-  font-family: 'Geist', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Geist', 'IBM Plex Sans Thai', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.45;
   background-color: var(--v-bg);
   background-image:
     radial-gradient(ellipse 80% 34% at 50% -6%, var(--v-glow), transparent 72%),
@@ -57,10 +60,11 @@ body,
   background-size: 100% 100%, 20px 20px;
   color: var(--v-fg);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  text-rendering: optimizeLegibility;
 }
 
 .font-mono {
-  font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: 'Geist Mono', 'IBM Plex Sans Thai', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .geist-card {
@@ -68,6 +72,14 @@ body,
   background-color: var(--v-surface);
   border: 1px solid var(--v-border);
   box-shadow: var(--v-card-shadow), var(--v-card-highlight);
+}
+
+.geist-nav-bar {
+  background-color: var(--v-nav-bg);
+  border-top: 1px solid var(--v-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
 }
 
 .geist-btn-secondary {
@@ -98,8 +110,8 @@ body,
 }
 
 .safe-area-shell {
-  padding-top: max(12px, env(safe-area-inset-top));
-  padding-bottom: max(18px, env(safe-area-inset-bottom));
+  padding-top: max(14px, env(safe-area-inset-top));
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
   padding-left: max(14px, env(safe-area-inset-left));
   padding-right: max(14px, env(safe-area-inset-right));
 }

@@ -50,16 +50,16 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate font-mono text-[11px] text-[var(--v-muted)]">
-          route: {networkLabel}
+        <span className="truncate text-[12px] text-[var(--v-muted)]">
+          ทดสอบผ่าน <span className="font-mono font-medium text-[var(--v-fg)]">{networkLabel}</span>
         </span>
         <button
           type="button"
           onClick={() => void handleRun()}
           disabled={running}
-          className="geist-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-[12px] font-medium disabled:opacity-50"
+          className="geist-btn-secondary inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-[12px] font-medium disabled:opacity-50"
         >
           <Play className={`h-3.5 w-3.5 ${running ? 'animate-pulse text-[var(--v-blue)]' : ''}`} />
           <span>{running ? 'กำลังวัด...' : 'วัดสปีด (2 MB)'}</span>
@@ -67,50 +67,50 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
       </div>
 
       {running && stage && (
-        <div className="rounded-lg border border-[var(--v-blue)]/30 bg-[var(--v-blue)]/10 px-3 py-1.5 text-center font-mono text-[11px] text-[var(--v-blue)]">
+        <div className="rounded-lg border border-[var(--v-blue)]/30 bg-[var(--v-blue)]/10 px-3 py-2 text-center text-[12px] font-medium text-[var(--v-blue)]">
           {stage}
         </div>
       )}
 
       {latest?.error && !running && (
-        <div className="rounded-lg border border-[#f5a623]/40 bg-[#f5a623]/10 px-3 py-1.5 text-[11px] text-[var(--v-amber)]">
+        <div className="rounded-lg border border-[#f5a623]/40 bg-[#f5a623]/10 px-3 py-2 text-[12px] text-[var(--v-amber)]">
           {latest.error}
         </div>
       )}
 
       <div className="grid grid-cols-3 divide-x divide-[var(--v-border)] overflow-hidden rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)]">
-        <div className="px-2.5 py-2">
-          <div className="text-[11px] text-[var(--v-muted)]">Download</div>
-          <div className="mt-0.5 font-mono text-[14px] font-semibold tabular-nums">
+        <div className="px-2.5 py-2.5">
+          <div className="text-[12px] text-[var(--v-muted)]">ดาวน์โหลด</div>
+          <div className="mt-1 font-mono text-[15px] font-semibold tabular-nums">
             {latest?.downloadMbps != null ? `${latest.downloadMbps}` : '--'}
             <span className="ml-0.5 text-[11px] font-normal text-[var(--v-muted)]">Mbps</span>
           </div>
         </div>
 
-        <div className="px-2.5 py-2">
-          <div className="text-[11px] text-[var(--v-muted)]">Jitter</div>
-          <div className="mt-0.5 font-mono text-[14px] font-semibold tabular-nums">
+        <div className="px-2.5 py-2.5">
+          <div className="text-[12px] text-[var(--v-muted)]">ความนิ่ง</div>
+          <div className="mt-1 font-mono text-[15px] font-semibold tabular-nums">
             {latest?.jitterMs != null ? `${latest.jitterMs}` : '--'}
             <span className="ml-0.5 text-[11px] font-normal text-[var(--v-muted)]">ms</span>
           </div>
         </div>
 
-        <div className="px-2.5 py-2">
-          <div className="text-[11px] text-[var(--v-muted)]">Loss</div>
-          <div className="mt-0.5 font-mono text-[14px] font-semibold tabular-nums">
+        <div className="px-2.5 py-2.5">
+          <div className="text-[12px] text-[var(--v-muted)]">แพ็กเก็ตหล่น</div>
+          <div className="mt-1 font-mono text-[15px] font-semibold tabular-nums">
             {latest ? `${latest.packetLossPct}%` : '--'}
           </div>
         </div>
       </div>
 
       {history.length > 0 && (
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-[11px] text-[var(--v-muted)]">
-            <span>ประวัติล่าสุด</span>
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-[12px] text-[var(--v-muted)]">
+            <span>ประวัติการวัดล่าสุด</span>
             <button
               type="button"
               onClick={handleClear}
-              className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 font-medium ${
+              className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-[12px] font-medium ${
                 confirmClear
                   ? 'border border-[var(--v-red)]/35 bg-[var(--v-red)]/10 text-[var(--v-red)]'
                   : 'text-[var(--v-red)]'
@@ -124,7 +124,7 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
             {history.slice(0, 2).map((item) => (
               <div
                 key={item.id}
-                className="flex items-center justify-between bg-[var(--v-surface)] px-3 py-1.5 font-mono text-[11px]"
+                className="flex items-center justify-between bg-[var(--v-surface)] px-3 py-2 font-mono text-[11px]"
               >
                 <span className="truncate text-[var(--v-muted)]">
                   {new Date(item.testedAt).toLocaleTimeString('th-TH', {
@@ -135,7 +135,7 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
                 </span>
                 <span className="ml-2 shrink-0 font-semibold tabular-nums text-[var(--v-fg)]">
                   {item.downloadMbps != null ? `${item.downloadMbps} Mbps` : '—'} ·{' '}
-                  {item.avgPingMs != null ? `${item.avgPingMs}ms` : 'ERR'}
+                  {item.avgPingMs != null ? `${item.avgPingMs}ms` : 'ผิดพลาด'}
                 </span>
               </div>
             ))}

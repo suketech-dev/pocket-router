@@ -9,13 +9,16 @@ import {
   BellOff,
   CheckCircle2,
   ExternalLink,
+  Gauge,
   Laptop,
+  LayoutGrid,
   Power,
   QrCode,
   Radio,
   RefreshCw,
   RotateCcw,
   Search,
+  Shield,
   ShieldAlert,
   ShieldCheck,
   Users
@@ -49,7 +52,7 @@ import type {
   WifiQrConfig
 } from './types/router';
 
-const APP_VERSION = 'v2.6.1';
+const APP_VERSION = 'v2.8';
 const POLL_MS = 2500;
 const PROBE_EVERY_TICKS = 2;
 const MAX_PING_POINTS = 18;
@@ -67,6 +70,9 @@ interface RouterPrefs {
   dataCapMb: number;
   alertEnabled: boolean;
 }
+
+type MainNavTab = 'overview' | 'clients' | 'tools';
+type ToolSubTab = 'speed' | 'security';
 
 function loadPrefs(): RouterPrefs {
   try {
@@ -145,6 +151,8 @@ function SignalBars({ level }: { level: number }) {
 
 export default function App() {
   const initialPrefs = useMemo(loadPrefs, []);
+  const [activeNav, setActiveNav] = useState<MainNavTab>('overview');
+  const [toolTab, setToolTab] = useState<ToolSubTab>('security');
   const [snapshot, setSnapshot] = useState<RouterSnapshot | null>(null);
   const [permissions, setPermissions] = useState<PermissionStatusResult | null>(null);
   const [probe, setProbe] = useState<ProbeResult>({
@@ -158,7 +166,6 @@ export default function App() {
   const [sessionBase, setSessionBase] = useState<{ rx: number; tx: number } | null>(null);
   const [dataCapMb, setDataCapMb] = useState<number>(initialPrefs.dataCapMb);
   const [alertEnabled, setAlertEnabled] = useState<boolean>(initialPrefs.alertEnabled);
-  const [bottomTab, setBottomTab] = useState<'watchdog' | 'speed' | 'security'>('watchdog');
   const [scanResult, setScanResult] = useState<ConnectedDevicesResult | null>(null);
   const [trustedDevices, setTrustedDevices] = useState<TrustedDevice[]>(loadTrustedDevices);
   const [securityLogs, setSecurityLogs] = useState<SecurityLogEntry[]>(loadSecurityLogs);
@@ -175,7 +182,6 @@ export default function App() {
   const capWarnedRef = useRef(false);
   const tickRef = useRef(0);
   const inFlightRef = useRef(false);
-  const card4Ref = useRef<HTMLElement | null>(null);
   const alertEnabledRef = useRef(alertEnabled);
   const noticeTimerRef = useRef<number | null>(null);
 
@@ -308,11 +314,9 @@ export default function App() {
     }
   }, [capProgressPct, dataCapMb, showNotice]);
 
-  const handleOpenSecurityTab = () => {
-    setBottomTab('security');
-    window.requestAnimationFrame(() => {
-      card4Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    });
+  const handleOpenSecurityView = () => {
+    setActiveNav('tools');
+    setToolTab('security');
   };
 
   const handleScanDevices = useCallback(async () => {
@@ -375,7 +379,7 @@ export default function App() {
         setSessionBase({ rx: snapshot.totalRxBytes, tx: snapshot.totalTxBytes });
         capWarnedRef.current = false;
       }
-      showNotice(next ? 'เปิดโหมด Always-On Router แล้ว' : 'ปิดโหมด Always-On แล้ว');
+      showNotice(next ? 'เปิดโหมดเราเตอร์เปิดค้างแล้ว' : 'ปิดโหมดเราเตอร์เปิดค้างแล้ว');
       await refresh(false);
     } catch {
       showNotice('ไม่สามารถสลับสถานะ Keep-Alive Service ได้');
@@ -464,15 +468,15 @@ export default function App() {
 
   const probeBadge = useMemo(() => {
     if (probe.status === 'online') {
-      return { text: 'Ready', dot: 'bg-[#30d158]', textCls: 'text-[var(--v-green)]' };
+      return { text: 'ปกติ', dot: 'bg-[#30d158]', textCls: 'text-[var(--v-green)]' };
     }
     if (probe.status === 'high_latency') {
-      return { text: 'Degraded', dot: 'bg-[#f5a623]', textCls: 'text-[var(--v-amber)]' };
+      return { text: 'หน่วงสูง', dot: 'bg-[#f5a623]', textCls: 'text-[var(--v-amber)]' };
     }
     if (probe.status === 'offline') {
-      return { text: 'Offline', dot: 'bg-[#ff6166]', textCls: 'text-[var(--v-red)]' };
+      return { text: 'เน็ตหลุด', dot: 'bg-[#ff6166]', textCls: 'text-[var(--v-red)]' };
     }
-    return { text: 'Checking', dot: 'bg-[#3291ff] animate-pulse', textCls: 'text-[var(--v-blue)]' };
+    return { text: 'กำลังเช็ก', dot: 'bg-[#3291ff] animate-pulse', textCls: 'text-[var(--v-blue)]' };
   }, [probe.status]);
 
   const active = snapshot?.keepAliveActive ?? false;
@@ -480,9 +484,8 @@ export default function App() {
   const otaActive = isLiveOtaOrigin();
   const speedLabel = diag?.cellularBand
     ? `${snapshot?.networkType ?? '5G'} ${diag.cellularBand.split(' ')[0]}`
-    : snapshot?.networkType ?? 'Network';
+    : snapshot?.networkType ?? 'เครือข่าย';
 
-  // Proportional RX/TX live activity bar (log scale capped at 5 MB/s)
   const totalRate = rxRate + txRate;
   const rxPct = totalRate > 0 ? Math.min(100, Math.max(8, Math.round((rxRate / totalRate) * 100))) : 50;
   const ap24 = diag?.nearby24GhzAps ?? 0;
@@ -491,25 +494,25 @@ export default function App() {
 
   return (
     <div className="safe-area-shell mx-auto flex min-h-full max-w-md flex-col gap-3">
-      {/* Header — Vercel Geist Pro Top Bar */}
+      {/* Top Bar */}
       <header className="flex items-center justify-between pt-0.5">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--v-border-strong)] bg-[var(--v-surface)] shadow-sm">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--v-border-strong)] bg-[var(--v-surface)] shadow-sm">
             <svg viewBox="0 0 24 24" className="h-4 w-4 fill-[var(--v-fg)]" aria-hidden="true">
               <path d="M12 3L22 20H2L12 3Z" />
             </svg>
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <h1 className="text-[17px] font-semibold leading-none tracking-[-0.02em] text-[var(--v-fg)]">
+              <h1 className="text-[18px] font-semibold leading-snug tracking-[-0.02em] text-[var(--v-fg)]">
                 Pocket Router
               </h1>
-              <span className="rounded-full border border-[var(--v-border)] bg-[var(--v-surface-2)] px-1.5 py-0.5 font-mono text-[11px] leading-none text-[var(--v-muted)]">
+              <span className="rounded-full border border-[var(--v-border)] bg-[var(--v-surface-2)] px-2 py-0.5 font-mono text-[11px] leading-none text-[var(--v-muted)]">
                 {APP_VERSION}
               </span>
             </div>
-            <div className="mt-1 flex items-center gap-1.5 font-mono text-[11px] leading-none text-[var(--v-muted)]">
-              <span className="relative flex h-2 w-2">
+            <div className="mt-0.5 flex items-center gap-1.5 text-[12px] leading-snug text-[var(--v-muted)]">
+              <span className="relative flex h-2 w-2 shrink-0">
                 {active && (
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#30d158] opacity-75" />
                 )}
@@ -519,7 +522,7 @@ export default function App() {
                   }`}
                 />
               </span>
-              <span>{otaActive ? 'production · ota' : isNativeAndroid() ? 'local · bundle' : 'preview · web'}</span>
+              <span>{otaActive ? 'ออนไลน์ · Instant OTA' : isNativeAndroid() ? 'เวอร์ชันในเครื่อง' : 'พรีวิวเว็บ'}</span>
             </div>
           </div>
         </div>
@@ -527,9 +530,9 @@ export default function App() {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={handleOpenSecurityTab}
+            onClick={handleOpenSecurityView}
             aria-label="สถานะความปลอดภัย"
-            className={`geist-btn-secondary relative flex h-11 w-11 items-center justify-center rounded-lg ${
+            className={`geist-btn-secondary relative flex h-11 w-11 items-center justify-center rounded-xl ${
               securityAudit.status === 'alert'
                 ? 'text-[var(--v-red)]'
                 : securityAudit.status === 'warning'
@@ -558,7 +561,7 @@ export default function App() {
             type="button"
             onClick={() => setQrOpen(true)}
             aria-label="แชร์ Wi-Fi QR Code"
-            className="geist-btn-secondary flex h-11 w-11 items-center justify-center rounded-lg"
+            className="geist-btn-secondary flex h-11 w-11 items-center justify-center rounded-xl"
           >
             <QrCode className="h-4 w-4" />
           </button>
@@ -567,7 +570,7 @@ export default function App() {
             onClick={() => void refresh(true)}
             disabled={isRefreshing}
             aria-label="รีเฟรช"
-            className="geist-btn-secondary flex h-11 w-11 items-center justify-center rounded-lg disabled:opacity-50"
+            className="geist-btn-secondary flex h-11 w-11 items-center justify-center rounded-xl disabled:opacity-50"
           >
             <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           </button>
@@ -579,450 +582,539 @@ export default function App() {
         <button
           type="button"
           onClick={() => void handleRequestPermissions()}
-          className="flex min-h-[44px] items-center gap-2.5 rounded-lg border border-[#f5a623]/40 bg-[#f5a623]/10 px-3.5 py-2 text-left text-[12px] text-[var(--v-amber)]"
+          className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-[#f5a623]/40 bg-[#f5a623]/10 px-3.5 py-2.5 text-left text-[13px] text-[var(--v-amber)]"
         >
           <ShieldAlert className="h-4 w-4 shrink-0" />
           <span className="flex-1 leading-snug">
-            อนุญาตสิทธิ์โทรศัพท์และตำแหน่งเพื่อล็อกอ่านซิม Data และย่าน 5G/4G
+            อนุญาตสิทธิ์โทรศัพท์และตำแหน่งเพื่อล็อกอ่านซิมเน็ตและย่าน 5G/4G
           </span>
-          <span className="font-semibold">อนุญาต</span>
+          <span className="shrink-0 font-semibold">อนุญาต</span>
         </button>
       )}
 
-      {/* Card 1: Hero Always-On Engine & Live Traffic */}
-      <section className="geist-card overflow-hidden rounded-xl p-4">
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent ${
-            active ? 'via-[#30d158]/70' : 'via-[#3291ff]/60'
-          } to-transparent`}
-        />
-
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--v-muted)]">
-              <span>Always-On Node</span>
-              {snapshot?.batteryPercent !== null && snapshot?.batteryPercent !== undefined && (
-                <span className="inline-flex items-center gap-0.5 rounded-full border border-[var(--v-border)] bg-[var(--v-surface-2)] px-1.5 py-0.5 font-mono normal-case tracking-normal tabular-nums text-[var(--v-fg)]">
-                  <BatteryCharging className={`h-3 w-3 ${snapshot.isCharging ? 'text-[var(--v-green)]' : 'text-[var(--v-muted)]'}`} />
-                  {snapshot.batteryPercent}%
-                </span>
-              )}
-            </div>
-            <UptimeClock active={active} startedAt={snapshot?.keepAliveStartedAt ?? null} />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void handleToggleKeepAlive()}
-            disabled={isToggling}
-            className={`flex min-h-[44px] items-center gap-1.5 rounded-lg px-4 text-[13px] font-semibold transition disabled:opacity-60 ${
-              active
-                ? 'border border-[var(--v-green)]/45 bg-[var(--v-green)]/12 text-[var(--v-green)]'
-                : 'geist-btn-primary'
-            }`}
-          >
-            <Power className="h-4 w-4" />
-            <span>{active ? 'ทำงานอยู่' : 'เปิดโหมด'}</span>
-          </button>
-        </div>
-
-        <div className="overflow-hidden rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)]">
-          <div className="grid grid-cols-3 divide-x divide-[var(--v-border)]">
-            <div className="px-2.5 py-2.5">
-              <div className="flex items-center gap-1 text-[11px] text-[var(--v-muted)]">
-                <ArrowDown className="h-3 w-3 text-[var(--v-green)]" />
-                <span>Download</span>
-              </div>
-              <div className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums">{formatRate(rxRate)}</div>
-            </div>
-            <div className="px-2.5 py-2.5">
-              <div className="flex items-center gap-1 text-[11px] text-[var(--v-muted)]">
-                <ArrowUp className="h-3 w-3 text-[var(--v-blue)]" />
-                <span>Upload</span>
-              </div>
-              <div className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums">{formatRate(txRate)}</div>
-            </div>
-            <div className="px-2.5 py-2.5">
-              <div className="text-[11px] text-[var(--v-muted)]">Session</div>
-              <div className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums">
-                {formatBytes(sessionTotalBytes)}
-              </div>
-            </div>
-          </div>
-
-          {/* Live Proportional RX/TX Activity Bar */}
-          <div className="flex h-[3px] w-full bg-[var(--v-border)]">
+      {/* VIEW 1: OVERVIEW (BENTO COCKPIT — ZERO SCROLL) */}
+      {activeNav === 'overview' && (
+        <main className="flex flex-col gap-3">
+          {/* Hero Always-On Tile */}
+          <section className="geist-card overflow-hidden rounded-2xl p-4">
             <div
-              className="h-full bg-[#30d158] transition-all duration-500"
-              style={{ width: `${totalRate > 0 ? rxPct : 0}%` }}
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent ${
+                active ? 'via-[#30d158]/70' : 'via-[#3291ff]/60'
+              } to-transparent`}
             />
-            <div
-              className="h-full bg-[#3291ff] transition-all duration-500"
-              style={{ width: `${totalRate > 0 ? 100 - rxPct : 0}%` }}
-            />
-          </div>
-        </div>
 
-        <div className="mt-2.5 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={handleCycleCap}
-            className="geist-btn-secondary inline-flex min-h-[36px] items-center rounded-lg px-2.5 font-mono text-[11px] font-medium"
-          >
-            {dataCapMb > 0 ? `cap: ${dataCapMb / 1024} GB (${capProgressPct}%)` : '+ โควต้าเตือนข้อมูล'}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleResetSession}
-            className="geist-btn-secondary inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium text-[var(--v-muted)]"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>รีเซ็ตยอด</span>
-          </button>
-        </div>
-
-        {dataCapMb > 0 && (
-          <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[var(--v-border)]">
-            <div
-              className={`h-full transition-all ${
-                capProgressPct >= 90 ? 'bg-[#ff6166]' : capProgressPct >= 70 ? 'bg-[#f5a623]' : 'bg-[#30d158]'
-              }`}
-              style={{ width: `${capProgressPct}%` }}
-            />
-          </div>
-        )}
-      </section>
-
-      {/* Card 2: Band & RF Telemetry */}
-      <section className="geist-card rounded-xl p-4">
-        <div className="mb-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--v-muted)]">
-            <Radio className="h-3.5 w-3.5 text-[var(--v-fg)]" />
-            <span>RF & Band Telemetry</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <SignalBars level={snapshot?.level ?? 0} />
-            <span className="truncate rounded-full border border-[var(--v-border)] bg-[var(--v-surface-2)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--v-fg)]">
-              {snapshot?.dataSimLabel ?? snapshot?.carrierName ?? snapshot?.networkType ?? '—'}
-            </span>
-          </div>
-        </div>
-
-        <div
-          className={`mb-2.5 flex items-start gap-2 rounded-lg border px-3 py-2 text-[12px] ${
-            diag?.isSlowRisk
-              ? 'border-[#f5a623]/35 bg-[#f5a623]/10 text-[var(--v-amber)]'
-              : 'border-[var(--v-green)]/35 bg-[var(--v-green)]/10 text-[var(--v-green)]'
-          }`}
-        >
-          {diag?.isSlowRisk ? (
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          ) : (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-          )}
-          <div>
-            <div className="font-medium leading-snug">{diag?.verdict ?? 'กำลังวิเคราะห์ย่านสัญญาณ...'}</div>
-            {diag?.recommendation && (
-              <div className="mt-0.5 text-[11px] leading-snug opacity-90">{diag.recommendation}</div>
-            )}
-          </div>
-        </div>
-
-        <div className="overflow-hidden rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)]">
-          <div className="grid grid-cols-3 divide-x divide-[var(--v-border)]">
-            <div className="px-2.5 py-2">
-              <div className="text-[11px] text-[var(--v-muted)]">Band</div>
-              <div className="mt-0.5 truncate font-mono text-[12px] font-semibold">
-                {diag?.cellularBand ?? snapshot?.networkType ?? '—'}
-              </div>
-              <div className="font-mono text-[11px] text-[var(--v-muted)] tabular-nums">
-                {snapshot?.dbm != null ? `${snapshot.dbm} dBm` : '-- dBm'}
-              </div>
-            </div>
-
-            <div className="px-2.5 py-2">
-              <div className="text-[11px] text-[var(--v-muted)]">SINR</div>
-              <div className="mt-0.5 font-mono text-[12px] font-semibold tabular-nums">
-                {diag?.sinrDb != null ? `${diag.sinrDb} dB` : '—'}
-              </div>
-              <div className="font-mono text-[11px] text-[var(--v-muted)] tabular-nums">
-                RSRQ {diag?.rsrqDb != null ? `${diag.rsrqDb}` : '—'}
-              </div>
-            </div>
-
-            <div className="px-2.5 py-2">
-              <div className="text-[11px] text-[var(--v-muted)]">Wi-Fi APs</div>
-              <div className="mt-0.5 font-mono text-[12px] font-semibold tabular-nums">
-                2.4G: {ap24}
-              </div>
-              <div className="font-mono text-[11px] text-[var(--v-muted)] tabular-nums">
-                5G: {ap5} AP
-              </div>
-            </div>
-          </div>
-
-          {/* 2.4GHz vs 5GHz Congestion Split Bar */}
-          {ap24 + ap5 > 0 && (
-            <div className="flex h-[3px] w-full bg-[var(--v-border)]">
-              <div
-                className="h-full bg-[#f5a623] transition-all duration-500"
-                style={{ width: `${Math.round((ap24 / apTotal) * 100)}%` }}
-              />
-              <div
-                className="h-full bg-[#3291ff] transition-all duration-500"
-                style={{ width: `${Math.round((ap5 / apTotal) * 100)}%` }}
-              />
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Card 3: Connected Clients Scanner */}
-      <section className="geist-card rounded-xl p-4">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--v-muted)]">
-            <Users className="h-3.5 w-3.5 text-[var(--v-fg)]" />
-            <span>Connected Clients ({scanResult ? scanResult.devices.length : '—'})</span>
-            {securityAudit.unknownDevices.length > 0 && (
-              <span className="rounded-full border border-[var(--v-red)]/35 bg-[var(--v-red)]/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--v-red)]">
-                ! {securityAudit.unknownDevices.length}
-              </span>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => void handleScanDevices()}
-            disabled={isScanning}
-            className="geist-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-[12px] font-medium disabled:opacity-50"
-          >
-            <Search className={`h-3.5 w-3.5 ${isScanning ? 'animate-pulse text-[var(--v-blue)]' : ''}`} />
-            <span>{isScanning ? 'Scanning...' : 'สแกนวง'}</span>
-          </button>
-        </div>
-
-        <div className="mb-2 flex items-center justify-between font-mono text-[11px] text-[var(--v-muted)]">
-          <span>
-            gw: <span className="text-[var(--v-fg)]">{hotspotIface?.ipv4 ?? '—'}</span>
-            {hotspotIface ? ` (${hotspotIface.name})` : ''}
-          </span>
-          <button
-            type="button"
-            onClick={() => void handleOpenSettings()}
-            className="inline-flex min-h-[36px] items-center gap-1 px-1.5 font-sans font-medium text-[var(--v-blue)]"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            <span>ตั้งค่า Hotspot</span>
-          </button>
-        </div>
-
-        {scanResult && scanResult.devices.length > 0 ? (
-          <div className="divide-y divide-[var(--v-border)] overflow-hidden rounded-lg border border-[var(--v-border)]">
-            {scanResult.devices.map((dev) => {
-              const isTrusted = trustedKeySet.has(getDeviceKey(dev));
-              return (
-                <div
-                  key={dev.ip}
-                  className={`flex items-center justify-between px-3 py-2.5 ${
-                    isTrusted ? 'bg-[var(--v-surface-2)]' : 'bg-[var(--v-red)]/10'
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <Laptop
-                      className={`h-4 w-4 shrink-0 ${
-                        isTrusted ? 'text-[var(--v-muted)]' : 'text-[var(--v-red)]'
-                      }`}
-                    />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 truncate text-[13px] font-medium">
-                        <span className="truncate">{dev.hostname ?? dev.ip}</span>
-                        {!isTrusted && (
-                          <span className="shrink-0 rounded-full bg-[var(--v-red)] px-2 py-0.5 text-[11px] font-semibold leading-none text-white">
-                            แปลกปลอม
-                          </span>
-                        )}
-                      </div>
-                      <div className="truncate font-mono text-[11px] text-[var(--v-muted)] tabular-nums">
-                        {dev.ip} · {dev.deviceHint} · {dev.rttMs}ms
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleTrust(dev)}
-                    className={`ml-2 min-h-[36px] shrink-0 rounded-lg border px-2.5 text-[11px] font-medium ${
-                      isTrusted
-                        ? 'border-[var(--v-green)]/35 bg-[var(--v-green)]/10 text-[var(--v-green)]'
-                        : 'border-[var(--v-border-strong)] bg-[var(--v-surface)] text-[var(--v-fg)]'
-                    }`}
-                  >
-                    {isTrusted ? 'Trusted' : 'Trust'}
-                  </button>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--v-muted)]">
+                  <span>โหมดเราเตอร์เปิดค้าง</span>
+                  {snapshot?.batteryPercent !== null && snapshot?.batteryPercent !== undefined && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--v-border)] bg-[var(--v-surface-2)] px-2 py-0.5 font-mono text-[11px] tabular-nums text-[var(--v-fg)]">
+                      <BatteryCharging className={`h-3 w-3 ${snapshot.isCharging ? 'text-[var(--v-green)]' : 'text-[var(--v-muted)]'}`} />
+                      {snapshot.batteryPercent}%
+                    </span>
+                  )}
                 </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="rounded-lg border border-dashed border-[var(--v-border-strong)] bg-[var(--v-surface-2)] px-3 py-2.5 text-center text-[11px] text-[var(--v-muted)]">
-            {scanResult?.note ?? 'กด "สแกนวง" เพื่อตรวจหาเครื่องที่เกาะและตรวจจับอุปกรณ์แปลกปลอม'}
-          </div>
-        )}
-      </section>
-
-      {/* Card 4: Vercel Pro Underline 3-Tab Panel */}
-      <section ref={card4Ref} className="geist-card rounded-xl p-4">
-        <div
-          role="tablist"
-          aria-label="เครื่องมือตรวจสอบเราเตอร์"
-          className="mb-3 grid w-full grid-cols-3 border-b border-[var(--v-border)] text-[12px]"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={bottomTab === 'watchdog'}
-            onClick={() => setBottomTab('watchdog')}
-            className={`min-h-[38px] border-b-2 px-2 font-medium transition ${
-              bottomTab === 'watchdog'
-                ? 'border-[var(--v-fg)] text-[var(--v-fg)]'
-                : 'border-transparent text-[var(--v-muted)]'
-            }`}
-          >
-            Watchdog
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={bottomTab === 'speed'}
-            onClick={() => setBottomTab('speed')}
-            className={`min-h-[38px] border-b-2 px-2 font-medium transition ${
-              bottomTab === 'speed'
-                ? 'border-[var(--v-fg)] text-[var(--v-fg)]'
-                : 'border-transparent text-[var(--v-muted)]'
-            }`}
-          >
-            Speed
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={bottomTab === 'security'}
-            onClick={() => setBottomTab('security')}
-            className={`relative min-h-[38px] border-b-2 px-2 font-medium transition ${
-              bottomTab === 'security'
-                ? 'border-[var(--v-fg)] text-[var(--v-fg)]'
-                : 'border-transparent text-[var(--v-muted)]'
-            }`}
-          >
-            Security
-            {securityAudit.status !== 'safe' && (
-              <>
-                <span
-                  aria-hidden="true"
-                  className={`ml-1.5 inline-block h-1.5 w-1.5 rounded-full align-middle ${
-                    securityAudit.status === 'alert' ? 'bg-[#ff6166]' : 'bg-[#f5a623]'
-                  }`}
-                />
-                <span className="sr-only">มีความเสี่ยงความปลอดภัย</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        {bottomTab === 'watchdog' ? (
-          <div>
-            <div className="mb-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-baseline gap-1">
-                <Activity className="mr-1 h-4 w-4 self-center text-[var(--v-muted)]" />
-                <span className="font-mono text-[28px] font-semibold leading-none tracking-tight tabular-nums">
-                  {probe.latencyMs ?? '--'}
-                </span>
-                <span className="font-mono text-[12px] text-[var(--v-muted)]">ms</span>
-                <span className="ml-1.5 font-mono text-[11px] text-[var(--v-muted)]">
-                  · {snapshot?.networkType ?? '—'}
-                </span>
+                <UptimeClock active={active} startedAt={snapshot?.keepAliveStartedAt ?? null} />
               </div>
 
-              <div className="flex items-center gap-1.5">
-                <span className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--v-border)] bg-[var(--v-surface-2)] px-2.5 py-1 font-mono text-[11px] font-medium ${probeBadge.textCls}`}>
+              <button
+                type="button"
+                onClick={() => void handleToggleKeepAlive()}
+                disabled={isToggling}
+                className={`flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 text-[13px] font-semibold transition disabled:opacity-60 ${
+                  active
+                    ? 'border border-[var(--v-green)]/45 bg-[var(--v-green)]/12 text-[var(--v-green)]'
+                    : 'geist-btn-primary'
+                }`}
+              >
+                <Power className="h-4 w-4" />
+                <span>{active ? 'ทำงานอยู่' : 'เปิดโหมด'}</span>
+              </button>
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-[var(--v-border)] bg-[var(--v-surface-2)]">
+              <div className="grid grid-cols-3 divide-x divide-[var(--v-border)]">
+                <div className="px-2.5 py-2.5">
+                  <div className="flex items-center gap-1 text-[12px] text-[var(--v-muted)]">
+                    <ArrowDown className="h-3.5 w-3.5 shrink-0 text-[var(--v-green)]" />
+                    <span>ดาวน์โหลด</span>
+                  </div>
+                  <div className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums">{formatRate(rxRate)}</div>
+                </div>
+                <div className="px-2.5 py-2.5">
+                  <div className="flex items-center gap-1 text-[12px] text-[var(--v-muted)]">
+                    <ArrowUp className="h-3.5 w-3.5 shrink-0 text-[var(--v-blue)]" />
+                    <span>อัปโหลด</span>
+                  </div>
+                  <div className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums">{formatRate(txRate)}</div>
+                </div>
+                <div className="px-2.5 py-2.5">
+                  <div className="text-[12px] text-[var(--v-muted)]">ใช้ไปรอบนี้</div>
+                  <div className="mt-0.5 font-mono text-[13px] font-semibold tabular-nums">
+                    {formatBytes(sessionTotalBytes)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex h-[3px] w-full bg-[var(--v-border)]">
+                <div
+                  className="h-full bg-[#30d158] transition-all duration-500"
+                  style={{ width: `${totalRate > 0 ? rxPct : 0}%` }}
+                />
+                <div
+                  className="h-full bg-[#3291ff] transition-all duration-500"
+                  style={{ width: `${totalRate > 0 ? 100 - rxPct : 0}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="mt-2.5 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={handleCycleCap}
+                className="geist-btn-secondary inline-flex min-h-[36px] items-center rounded-lg px-3 text-[12px] font-medium"
+              >
+                {dataCapMb > 0 ? `โควต้า ${dataCapMb / 1024} GB (${capProgressPct}%)` : '+ ตั้งโควต้าเตือน'}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleResetSession}
+                className="geist-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-[12px] font-medium text-[var(--v-muted)]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>รีเซ็ตยอด</span>
+              </button>
+            </div>
+
+            {dataCapMb > 0 && (
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--v-border)]">
+                <div
+                  className={`h-full transition-all ${
+                    capProgressPct >= 90 ? 'bg-[#ff6166]' : capProgressPct >= 70 ? 'bg-[#f5a623]' : 'bg-[#30d158]'
+                  }`}
+                  style={{ width: `${capProgressPct}%` }}
+                />
+              </div>
+            )}
+          </section>
+
+          {/* 2-Column Bento Telemetry Grid */}
+          <div className="grid grid-cols-2 gap-3">
+            {/* Bento Left: Cellular RF Tile */}
+            <section className="geist-card flex flex-col justify-between rounded-2xl p-3.5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="flex items-center gap-1 text-[12px] font-medium text-[var(--v-muted)]">
+                  <Radio className="h-3.5 w-3.5" />
+                  <span>สัญญาณซิม</span>
+                </span>
+                <SignalBars level={snapshot?.level ?? 0} />
+              </div>
+
+              <div className="my-2">
+                <div className="truncate font-mono text-[16px] font-semibold leading-snug text-[var(--v-fg)]">
+                  {diag?.cellularBand?.split(' ')[0] ?? snapshot?.networkType ?? '—'}
+                </div>
+                <div className="mt-0.5 font-mono text-[12px] tabular-nums text-[var(--v-muted)]">
+                  {snapshot?.dbm != null ? `${snapshot.dbm} dBm` : '-- dBm'} · SINR {diag?.sinrDb ?? '—'}
+                </div>
+              </div>
+
+              <div className="truncate rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] px-2 py-1 font-mono text-[11px] text-[var(--v-fg)]">
+                {snapshot?.dataSimLabel ?? snapshot?.carrierName ?? 'กำลังอ่านซิม'}
+              </div>
+            </section>
+
+            {/* Bento Right: Watchdog Ping Tile */}
+            <section className="geist-card flex flex-col justify-between rounded-2xl p-3.5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="flex items-center gap-1 text-[12px] font-medium text-[var(--v-muted)]">
+                  <Activity className="h-3.5 w-3.5" />
+                  <span>ความหน่วง</span>
+                </span>
+                <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${probeBadge.textCls}`}>
                   <span className={`h-1.5 w-1.5 rounded-full ${probeBadge.dot}`} />
                   {probeBadge.text}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !alertEnabled;
-                    setAlertEnabled(next);
-                    showNotice(next ? 'เปิดเสียง/สั่นเตือนเมื่อเน็ตหลุดหรือหน่วง' : 'ปิดการแจ้งเตือนแล้ว');
-                  }}
-                  aria-label="สลับเสียงเตือน Watchdog"
-                  className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium ${
-                    alertEnabled
-                      ? 'border-[#f5a623]/40 bg-[#f5a623]/10 text-[var(--v-amber)]'
-                      : 'border-[var(--v-border)] bg-[var(--v-surface)] text-[var(--v-muted)]'
-                  }`}
-                >
-                  {alertEnabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
-                  <span>{alertEnabled ? 'เตือน' : 'เงียบ'}</span>
-                </button>
+              </div>
+
+              <div className="my-2 flex items-baseline gap-1">
+                <span className="font-mono text-[26px] font-semibold leading-none tracking-tight tabular-nums">
+                  {probe.latencyMs ?? '--'}
+                </span>
+                <span className="font-mono text-[12px] text-[var(--v-muted)]">ms</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !alertEnabled;
+                  setAlertEnabled(next);
+                  showNotice(next ? 'เปิดเสียง/สั่นเตือนเมื่อเน็ตหลุดหรือหน่วง' : 'ปิดการแจ้งเตือนแล้ว');
+                }}
+                className={`inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg border text-[12px] font-medium ${
+                  alertEnabled
+                    ? 'border-[#f5a623]/40 bg-[#f5a623]/10 text-[var(--v-amber)]'
+                    : 'border-[var(--v-border)] bg-[var(--v-surface-2)] text-[var(--v-muted)]'
+                }`}
+              >
+                {alertEnabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
+                <span>{alertEnabled ? 'เปิดเสียงเตือน' : 'ปิดเสียงเตือน'}</span>
+              </button>
+            </section>
+          </div>
+
+          {/* Smart Signal & Wi-Fi Spectrum Card */}
+          <section className="geist-card rounded-2xl p-3.5">
+            <div
+              className={`flex items-start gap-2.5 rounded-xl border border-l-2 px-3 py-2.5 text-[13px] ${
+                diag?.isSlowRisk
+                  ? 'border-[#f5a623]/35 border-l-[#f5a623] bg-[#f5a623]/10 text-[var(--v-amber)]'
+                  : 'border-[var(--v-green)]/35 border-l-[#30d158] bg-[var(--v-green)]/10 text-[var(--v-green)]'
+              }`}
+            >
+              {diag?.isSlowRisk ? (
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              )}
+              <div className="min-w-0">
+                <div className="font-semibold leading-snug">{diag?.verdict ?? 'กำลังวิเคราะห์ย่านสัญญาณ...'}</div>
+                {diag?.recommendation && (
+                  <div className="mt-0.5 text-[12px] leading-snug opacity-90">{diag.recommendation}</div>
+                )}
               </div>
             </div>
-            <LatencySparkline values={pingHistory} />
-          </div>
-        ) : bottomTab === 'speed' ? (
-          <SpeedTestPanel networkLabel={speedLabel} />
-        ) : (
-          <SecurityPanel
-            audit={securityAudit}
-            logs={securityLogs}
-            onClearLogs={() => {
-              clearSecurityLogs();
-              setSecurityLogs([]);
-              showNotice('ล้างบันทึกความปลอดภัยแล้ว');
-            }}
-            onPasswordGenerated={() => {
-              setSecurityLogs(appendSecurityLog('info', 'สร้างรหัสผ่าน Hotspot ใหม่ (16 ตัว CSPRNG)'));
-            }}
-            onOpenHotspotSettings={() => void handleOpenSettings()}
-          />
-        )}
-      </section>
 
-      {/* Footer */}
-      <footer className="mt-auto pt-0.5 text-center font-mono text-[11px] text-[var(--v-muted)]">
-        <div className="flex items-center justify-center gap-2">
-          <span>
-            synced{' '}
-            {new Date(snapshot?.timestamp ?? probe.checkedAt).toLocaleTimeString('th-TH', {
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit'
-            })}
-          </span>
-          {otaActive && (
+            <div className="mt-2.5 flex items-center justify-between text-[12px] text-[var(--v-muted)]">
+              <span>Wi-Fi รอบข้าง</span>
+              <span className="font-mono text-[11px] tabular-nums">
+                2.4G: <strong className="text-[var(--v-fg)]">{ap24}</strong> · 5G:{' '}
+                <strong className="text-[var(--v-fg)]">{ap5}</strong> จุด
+              </span>
+            </div>
+            {ap24 + ap5 > 0 && (
+              <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--v-border)]">
+                <div
+                  className="h-full bg-[#f5a623] transition-all duration-500"
+                  style={{ width: `${Math.round((ap24 / apTotal) * 100)}%` }}
+                />
+                <div
+                  className="h-full bg-[#3291ff] transition-all duration-500"
+                  style={{ width: `${Math.round((ap5 / apTotal) * 100)}%` }}
+                />
+              </div>
+            )}
+          </section>
+
+          {/* Live Latency Area Chart */}
+          <section className="geist-card rounded-2xl p-3.5">
+            <div className="mb-2 flex items-center justify-between text-[12px] text-[var(--v-muted)]">
+              <span className="font-medium text-[var(--v-fg)]">แนวโน้มความหน่วงอินเทอร์เน็ต</span>
+              <span className="font-mono text-[11px]">{snapshot?.networkType ?? '—'}</span>
+            </div>
+            <LatencySparkline values={pingHistory} />
+          </section>
+
+          {/* Compact Footer Info */}
+          <div className="flex items-center justify-center gap-2 pt-0.5 text-[12px] text-[var(--v-muted)]">
+            <span>
+              อัปเดตล่าสุด{' '}
+              <span className="font-mono tabular-nums">
+                {new Date(snapshot?.timestamp ?? probe.checkedAt).toLocaleTimeString('th-TH', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit'
+                })}
+              </span>
+            </span>
+            {otaActive && (
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="min-h-[36px] px-1.5 font-medium text-[var(--v-blue)]"
+              >
+                • โหลด OTA ใหม่
+              </button>
+            )}
+          </div>
+        </main>
+      )}
+
+      {/* VIEW 2: CLIENTS & HOTSPOT */}
+      {activeNav === 'clients' && (
+        <main className="flex flex-col gap-3">
+          <section className="geist-card rounded-2xl p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <Users className="h-4 w-4 shrink-0 text-[var(--v-fg)]" />
+                <h2 className="truncate text-[15px] font-semibold text-[var(--v-fg)]">
+                  อุปกรณ์ที่เชื่อมต่อ ({scanResult ? scanResult.devices.length : '—'})
+                </h2>
+                {securityAudit.unknownDevices.length > 0 && (
+                  <span className="shrink-0 rounded-full border border-[var(--v-red)]/35 bg-[var(--v-red)]/10 px-2 py-0.5 text-[11px] font-semibold text-[var(--v-red)]">
+                    แปลกปลอม {securityAudit.unknownDevices.length}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleScanDevices()}
+                disabled={isScanning}
+                className="geist-btn-primary inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-[12px] font-semibold disabled:opacity-50"
+              >
+                <Search className={`h-3.5 w-3.5 ${isScanning ? 'animate-pulse' : ''}`} />
+                <span>{isScanning ? 'กำลังสแกน...' : 'สแกนวง'}</span>
+              </button>
+            </div>
+
+            <div className="mb-3 flex items-center justify-between rounded-xl border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2 text-[12px]">
+              <span className="truncate text-[var(--v-muted)]">
+                เกตเวย์:{' '}
+                <span className="font-mono font-medium text-[var(--v-fg)]">{hotspotIface?.ipv4 ?? '—'}</span>
+                {hotspotIface ? <span className="font-mono text-[11px]"> ({hotspotIface.name})</span> : ''}
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleOpenSettings()}
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-1 px-1.5 font-medium text-[var(--v-blue)]"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span>ตั้งค่า Hotspot</span>
+              </button>
+            </div>
+
+            {scanResult && scanResult.devices.length > 0 ? (
+              <div className="divide-y divide-[var(--v-border)] overflow-hidden rounded-xl border border-[var(--v-border)]">
+                {scanResult.devices.map((dev) => {
+                  const isTrusted = trustedKeySet.has(getDeviceKey(dev));
+                  return (
+                    <div
+                      key={dev.ip}
+                      className={`flex items-center justify-between gap-2 px-3 py-3 ${
+                        isTrusted ? 'bg-[var(--v-surface-2)]' : 'bg-[var(--v-red)]/10'
+                      }`}
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <Laptop
+                          className={`h-4 w-4 shrink-0 ${
+                            isTrusted ? 'text-[var(--v-muted)]' : 'text-[var(--v-red)]'
+                          }`}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 text-[13px] font-medium leading-snug">
+                            <span className="truncate">{dev.hostname ?? dev.ip}</span>
+                            {!isTrusted && (
+                              <span className="shrink-0 rounded-full bg-[var(--v-red)] px-2 py-0.5 text-[11px] font-semibold leading-none text-white">
+                                แปลกปลอม
+                              </span>
+                            )}
+                          </div>
+                          <div className="truncate font-mono text-[11px] text-[var(--v-muted)] tabular-nums">
+                            {dev.ip} · {dev.deviceHint} · {dev.rttMs}ms
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleTrust(dev)}
+                        className={`min-h-[38px] shrink-0 rounded-lg border px-3 text-[12px] font-medium ${
+                          isTrusted
+                            ? 'border-[var(--v-green)]/35 bg-[var(--v-green)]/10 text-[var(--v-green)]'
+                            : 'border-[var(--v-border-strong)] bg-[var(--v-surface)] text-[var(--v-fg)]'
+                        }`}
+                      >
+                        {isTrusted ? 'เชื่อถือแล้ว' : 'เชื่อถือ'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-[var(--v-border-strong)] bg-[var(--v-surface-2)] px-4 py-6 text-center text-[13px] leading-snug text-[var(--v-muted)]">
+                {scanResult?.note ?? 'กด "สแกนวง" เพื่อตรวจหาเครื่องที่เกาะและตรวจจับอุปกรณ์แปลกปลอม'}
+              </div>
+            )}
+          </section>
+
+          {/* Quick Share Wi-Fi QR Vault Card */}
+          <section className="geist-card flex items-center justify-between gap-3 rounded-2xl p-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--v-border)] bg-[var(--v-surface-2)] text-[var(--v-fg)]">
+                <QrCode className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[14px] font-semibold leading-snug text-[var(--v-fg)]">
+                  แชร์รหัสผ่าน Wi-Fi QR Vault
+                </div>
+                <div className="truncate text-[12px] text-[var(--v-muted)]">
+                  {vaultLocked ? 'ล็อกด้วย PIN (AES-256-GCM)' : qrConfig.ssid ? `SSID: ${qrConfig.ssid}` : 'ยังไม่ได้ตั้งค่า QR Wi-Fi'}
+                </div>
+              </div>
+            </div>
             <button
               type="button"
-              onClick={() => window.location.reload()}
-              className="min-h-[36px] px-1.5 font-sans font-medium text-[var(--v-blue)]"
+              onClick={() => setQrOpen(true)}
+              className="geist-btn-secondary min-h-[40px] shrink-0 rounded-xl px-3.5 text-[12px] font-medium"
             >
-              • โหลด OTA ใหม่
+              เปิด QR
             </button>
-          )}
-        </div>
-      </footer>
+          </section>
+        </main>
+      )}
 
-      {/* Floating Toast Notice */}
+      {/* VIEW 3: TOOLS (SPEED TEST & SECURITY) */}
+      {activeNav === 'tools' && (
+        <main className="flex flex-col gap-3">
+          <section className="geist-card rounded-2xl p-4">
+            <div
+              role="tablist"
+              aria-label="เครื่องมือวิเคราะห์และป้องกัน"
+              className="mb-3.5 grid w-full grid-cols-2 border-b border-[var(--v-border)] text-[13px]"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={toolTab === 'security'}
+                onClick={() => setToolTab('security')}
+                className={`relative flex min-h-[40px] items-center justify-center gap-1.5 border-b-2 font-medium transition ${
+                  toolTab === 'security'
+                    ? 'border-[var(--v-fg)] font-semibold text-[var(--v-fg)]'
+                    : 'border-transparent text-[var(--v-muted)]'
+                }`}
+              >
+                <Shield className="h-4 w-4" />
+                <span>ความปลอดภัย</span>
+                {securityAudit.status !== 'safe' && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        securityAudit.status === 'alert' ? 'bg-[#ff6166]' : 'bg-[#f5a623]'
+                      }`}
+                    />
+                    <span className="sr-only">มีความเสี่ยงความปลอดภัย</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={toolTab === 'speed'}
+                onClick={() => setToolTab('speed')}
+                className={`flex min-h-[40px] items-center justify-center gap-1.5 border-b-2 font-medium transition ${
+                  toolTab === 'speed'
+                    ? 'border-[var(--v-fg)] font-semibold text-[var(--v-fg)]'
+                    : 'border-transparent text-[var(--v-muted)]'
+                }`}
+              >
+                <Gauge className="h-4 w-4" />
+                <span>วัดสปีดเน็ต</span>
+              </button>
+            </div>
+
+            {toolTab === 'security' ? (
+              <SecurityPanel
+                audit={securityAudit}
+                logs={securityLogs}
+                onClearLogs={() => {
+                  clearSecurityLogs();
+                  setSecurityLogs([]);
+                  showNotice('ล้างบันทึกความปลอดภัยแล้ว');
+                }}
+                onPasswordGenerated={() => {
+                  setSecurityLogs(appendSecurityLog('info', 'สร้างรหัสผ่าน Hotspot ใหม่ (16 ตัว CSPRNG)'));
+                }}
+                onOpenHotspotSettings={() => void handleOpenSettings()}
+              />
+            ) : (
+              <SpeedTestPanel networkLabel={speedLabel} />
+            )}
+          </section>
+        </main>
+      )}
+
+      {/* Floating Toast Notice (above bottom nav) */}
       {notice && (
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-none fixed bottom-5 left-1/2 z-40 max-w-[90vw] -translate-x-1/2"
+          className="pointer-events-none fixed bottom-20 left-1/2 z-40 max-w-[90vw] -translate-x-1/2"
         >
-          <div className="rounded-lg border border-[var(--v-border-strong)] bg-[var(--v-accent)] px-4 py-2 text-center text-[12px] font-medium text-[var(--v-accent-fg)] shadow-xl">
+          <div className="rounded-xl border border-[var(--v-border-strong)] bg-[var(--v-accent)] px-4 py-2.5 text-center text-[13px] font-medium text-[var(--v-accent-fg)] shadow-xl">
             {notice}
           </div>
         </div>
       )}
+
+      {/* Sticky Bottom Navigation Bar */}
+      <nav
+        aria-label="เมนูหลัก"
+        className="geist-nav-bar fixed inset-x-0 bottom-0 z-30"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-3 px-2 pt-1.5">
+          <button
+            type="button"
+            onClick={() => setActiveNav('overview')}
+            aria-current={activeNav === 'overview' ? 'page' : undefined}
+            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[12px] font-medium transition ${
+              activeNav === 'overview' ? 'text-[var(--v-fg)]' : 'text-[var(--v-muted)]'
+            }`}
+          >
+            <LayoutGrid className={`h-5 w-5 ${activeNav === 'overview' ? 'stroke-[2.2]' : 'stroke-[1.75]'}`} />
+            <span>ภาพรวม</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveNav('clients')}
+            aria-current={activeNav === 'clients' ? 'page' : undefined}
+            className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[12px] font-medium transition ${
+              activeNav === 'clients' ? 'text-[var(--v-fg)]' : 'text-[var(--v-muted)]'
+            }`}
+          >
+            <div className="relative">
+              <Users className={`h-5 w-5 ${activeNav === 'clients' ? 'stroke-[2.2]' : 'stroke-[1.75]'}`} />
+              {securityAudit.unknownDevices.length > 0 && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-[#ff6166] ring-2 ring-[var(--v-surface)]"
+                  />
+                  <span className="sr-only">พบอุปกรณ์แปลกปลอม</span>
+                </>
+              )}
+            </div>
+            <span>อุปกรณ์</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveNav('tools')}
+            aria-current={activeNav === 'tools' ? 'page' : undefined}
+            className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[12px] font-medium transition ${
+              activeNav === 'tools' ? 'text-[var(--v-fg)]' : 'text-[var(--v-muted)]'
+            }`}
+          >
+            <div className="relative">
+              <Shield className={`h-5 w-5 ${activeNav === 'tools' ? 'stroke-[2.2]' : 'stroke-[1.75]'}`} />
+              {securityAudit.status !== 'safe' && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -right-1.5 -top-1 h-2 w-2 rounded-full ring-2 ring-[var(--v-surface)] ${
+                      securityAudit.status === 'alert' ? 'bg-[#ff6166]' : 'bg-[#f5a623]'
+                    }`}
+                  />
+                  <span className="sr-only">มีการแจ้งเตือนความปลอดภัย</span>
+                </>
+              )}
+            </div>
+            <span>เครื่องมือ</span>
+          </button>
+        </div>
+      </nav>
 
       <WifiQrModal
         open={qrOpen}

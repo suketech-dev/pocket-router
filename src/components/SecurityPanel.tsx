@@ -82,14 +82,15 @@ export function SecurityPanel({
   const radius = 19;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - audit.score / 100);
+  const passedCount = audit.checks.filter((c) => c.passed).length;
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       {/* Circular Score Gauge Banner */}
       <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2.5">
         <div className="flex items-center gap-3">
           <div className="relative flex h-12 w-12 shrink-0 items-center justify-center">
-            <svg viewBox="0 0 48 48" className="h-12 w-12 -rotate-90">
+            <svg viewBox="0 0 48 48" className="h-12 w-12 -rotate-90" aria-hidden="true">
               <circle
                 cx="24"
                 cy="24"
@@ -116,20 +117,20 @@ export function SecurityPanel({
             </span>
           </div>
           <div>
-            <div className="text-[13px] font-semibold tracking-tight text-[var(--v-fg)]">
+            <div className="text-[13px] font-semibold leading-snug text-[var(--v-fg)]">
               {audit.status === 'alert'
                 ? 'พบความเสี่ยงความปลอดภัย'
                 : audit.status === 'warning'
                   ? 'ควรเสริมความปลอดภัย'
                   : 'ความปลอดภัยอยู่ในเกณฑ์ดี'}
             </div>
-            <div className="font-mono text-[11px] text-[var(--v-muted)]">
-              {audit.checks.filter((c) => c.passed).length}/{audit.checks.length} checks passed
+            <div className="text-[12px] text-[var(--v-muted)]">
+              ผ่านการตรวจ {passedCount} จาก {audit.checks.length} รายการ
             </div>
           </div>
         </div>
         <span
-          className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium ${
+          className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
             audit.status === 'alert'
               ? 'border-[var(--v-red)]/35 bg-[var(--v-red)]/10 text-[var(--v-red)]'
               : audit.status === 'warning'
@@ -137,7 +138,7 @@ export function SecurityPanel({
                 : 'border-[var(--v-green)]/35 bg-[var(--v-green)]/10 text-[var(--v-green)]'
           }`}
         >
-          {audit.status === 'alert' ? 'Alert' : audit.status === 'warning' ? 'Review' : 'Secure'}
+          {audit.status === 'alert' ? 'เสี่ยงสูง' : audit.status === 'warning' ? 'ควรตรวจ' : 'ปลอดภัย'}
         </span>
       </div>
 
@@ -146,9 +147,9 @@ export function SecurityPanel({
         {audit.checks.map((c) => (
           <div
             key={c.id}
-            className="flex items-center justify-between bg-[var(--v-surface-2)] px-3 py-2 text-[11px]"
+            className="flex flex-col gap-0.5 bg-[var(--v-surface-2)] px-3 py-2 text-[12px]"
           >
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex items-center gap-2">
               {c.passed ? (
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--v-green)]" />
               ) : (
@@ -156,40 +157,40 @@ export function SecurityPanel({
               )}
               <span className="font-medium text-[var(--v-fg)]">{c.label}</span>
             </div>
-            <span className="ml-2 truncate font-mono text-[var(--v-muted)]">{c.detail}</span>
+            <span className="pl-5 text-[11px] leading-snug text-[var(--v-muted)]">{c.detail}</span>
           </div>
         ))}
       </div>
 
       {/* Strong Password Generator (CSPRNG) */}
-      <div className="rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] p-2.5">
+      <div className="rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] p-3">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={handleGenerate}
-            className="geist-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-2.5 text-[11px] font-medium"
+            className="geist-btn-secondary inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 text-[12px] font-medium"
           >
             <KeyRound className="h-3.5 w-3.5 text-[var(--v-fg)]" />
-            <span>สุ่มรหัส 16 ตัว (CSPRNG)</span>
+            <span>สุ่มรหัสผ่าน 16 ตัว</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenHotspotSettings}
-            className="inline-flex min-h-[36px] items-center gap-1 px-1.5 text-[11px] font-medium text-[var(--v-blue)]"
+            className="inline-flex min-h-[38px] items-center gap-1 px-2 text-[12px] font-medium text-[var(--v-blue)]"
           >
             <ExternalLink className="h-3.5 w-3.5" />
-            <span>เปลี่ยนรหัส</span>
+            <span>ไปเปลี่ยนรหัส</span>
           </button>
         </div>
 
         {generatedPwd && (
-          <div className="mt-2 flex items-center justify-between gap-2 rounded-md border border-[var(--v-border)] bg-[var(--v-surface)] px-2.5 py-1.5 font-mono text-[12px]">
+          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-[var(--v-border)] bg-[var(--v-surface)] px-3 py-2 font-mono text-[13px]">
             <span className="break-all select-all leading-snug text-[var(--v-fg)]">{generatedPwd}</span>
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="geist-btn-secondary inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-md px-2 font-sans text-[11px] font-medium"
+              className="geist-btn-secondary inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg px-2.5 font-sans text-[12px] font-medium"
             >
               <Copy className="h-3.5 w-3.5" />
               <span>
@@ -206,13 +207,13 @@ export function SecurityPanel({
 
       {/* Recent Security Events */}
       {logs.length > 0 && (
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-[11px] text-[var(--v-muted)]">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-[12px] text-[var(--v-muted)]">
             <span>บันทึกความปลอดภัยล่าสุด</span>
             <button
               type="button"
               onClick={handleClearClick}
-              className={`inline-flex min-h-[36px] items-center gap-1 rounded-md px-2 font-medium ${
+              className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-[12px] font-medium ${
                 confirmClear
                   ? 'border border-[var(--v-red)]/35 bg-[var(--v-red)]/10 text-[var(--v-red)]'
                   : 'text-[var(--v-red)]'
@@ -226,7 +227,7 @@ export function SecurityPanel({
             {logs.slice(0, 2).map((entry) => (
               <div
                 key={entry.id}
-                className="flex items-center justify-between bg-[var(--v-surface)] px-3 py-1.5 text-[11px]"
+                className="flex items-center justify-between bg-[var(--v-surface)] px-3 py-2 text-[12px]"
               >
                 <span
                   className={`truncate ${
@@ -239,7 +240,7 @@ export function SecurityPanel({
                 >
                   {entry.message}
                 </span>
-                <span className="ml-2 shrink-0 font-mono text-[var(--v-muted)] tabular-nums">
+                <span className="ml-2 shrink-0 font-mono text-[11px] text-[var(--v-muted)] tabular-nums">
                   {new Date(entry.timestamp).toLocaleTimeString('th-TH', {
                     hour: '2-digit',
                     minute: '2-digit'
