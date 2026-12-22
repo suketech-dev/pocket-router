@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Play, Trash2 } from 'lucide-react';
 import {
   clearSpeedHistory,
@@ -16,8 +16,15 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
   const [history, setHistory] = useState<SpeedTestRecord[]>(loadSpeedHistory);
   const [running, setRunning] = useState(false);
   const [stage, setStage] = useState('');
+  const [confirmClear, setConfirmClear] = useState(false);
 
   const latest = history[0] ?? null;
+
+  useEffect(() => {
+    if (!confirmClear) return;
+    const t = window.setTimeout(() => setConfirmClear(false), 3000);
+    return () => window.clearTimeout(t);
+  }, [confirmClear]);
 
   const handleRun = async () => {
     if (running) return;
@@ -33,6 +40,11 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
   };
 
   const handleClear = () => {
+    if (!confirmClear) {
+      setConfirmClear(true);
+      return;
+    }
+    setConfirmClear(false);
     clearSpeedHistory();
     setHistory([]);
   };
@@ -47,7 +59,7 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
           type="button"
           onClick={() => void handleRun()}
           disabled={running}
-          className="geist-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-3 text-[12px] font-medium disabled:opacity-50"
+          className="geist-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-[12px] font-medium disabled:opacity-50"
         >
           <Play className={`h-3.5 w-3.5 ${running ? 'animate-pulse text-[var(--v-blue)]' : ''}`} />
           <span>{running ? 'กำลังวัด...' : 'วัดสปีด (2 MB)'}</span>
@@ -55,18 +67,18 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
       </div>
 
       {running && stage && (
-        <div className="rounded-md border border-[var(--v-blue)]/30 bg-[var(--v-blue)]/10 px-3 py-1.5 text-center font-mono text-[11px] text-[var(--v-blue)]">
+        <div className="rounded-lg border border-[var(--v-blue)]/30 bg-[var(--v-blue)]/10 px-3 py-1.5 text-center font-mono text-[11px] text-[var(--v-blue)]">
           {stage}
         </div>
       )}
 
       {latest?.error && !running && (
-        <div className="rounded-md border border-[#f5a623]/40 bg-[#f5a623]/10 px-3 py-1.5 text-[11px] text-[var(--v-amber)]">
+        <div className="rounded-lg border border-[#f5a623]/40 bg-[#f5a623]/10 px-3 py-1.5 text-[11px] text-[var(--v-amber)]">
           {latest.error}
         </div>
       )}
 
-      <div className="grid grid-cols-3 divide-x divide-[var(--v-border)] overflow-hidden rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)]">
+      <div className="grid grid-cols-3 divide-x divide-[var(--v-border)] overflow-hidden rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)]">
         <div className="px-2.5 py-2">
           <div className="text-[11px] text-[var(--v-muted)]">Download</div>
           <div className="mt-0.5 font-mono text-[14px] font-semibold tabular-nums">
@@ -98,17 +110,21 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
             <button
               type="button"
               onClick={handleClear}
-              className="inline-flex min-h-[32px] items-center gap-1 px-1.5 text-[var(--v-red)]"
+              className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 font-medium ${
+                confirmClear
+                  ? 'border border-[var(--v-red)]/35 bg-[var(--v-red)]/10 text-[var(--v-red)]'
+                  : 'text-[var(--v-red)]'
+              }`}
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span>ล้าง</span>
+              <span>{confirmClear ? 'แตะอีกครั้งเพื่อล้าง' : 'ล้าง'}</span>
             </button>
           </div>
-          <div className="divide-y divide-[var(--v-border)] overflow-hidden rounded-md border border-[var(--v-border)]">
+          <div className="divide-y divide-[var(--v-border)] overflow-hidden rounded-lg border border-[var(--v-border)]">
             {history.slice(0, 2).map((item) => (
               <div
                 key={item.id}
-                className="flex items-center justify-between bg-[var(--v-surface)] px-2.5 py-1.5 font-mono text-[11px]"
+                className="flex items-center justify-between bg-[var(--v-surface)] px-3 py-1.5 font-mono text-[11px]"
               >
                 <span className="truncate text-[var(--v-muted)]">
                   {new Date(item.testedAt).toLocaleTimeString('th-TH', {

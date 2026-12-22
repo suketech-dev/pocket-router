@@ -190,7 +190,7 @@ export function WifiQrModal({
         role="dialog"
         aria-modal="true"
         aria-label="Wi-Fi QR Vault"
-        className="geist-card w-full max-w-sm rounded-lg p-4 shadow-2xl"
+        className="geist-card w-full max-w-sm rounded-xl p-4 shadow-2xl"
       >
         <div className="mb-3 flex items-center justify-between border-b border-[var(--v-border)] pb-2.5">
           <div className="flex items-center gap-2 text-[14px] font-semibold tracking-tight">
@@ -201,7 +201,7 @@ export function WifiQrModal({
             type="button"
             onClick={onClose}
             aria-label="ปิด"
-            className="geist-btn-secondary flex h-11 w-11 items-center justify-center rounded-md"
+            className="geist-btn-secondary flex h-11 w-11 items-center justify-center rounded-lg"
           >
             <X className="h-4 w-4" />
           </button>
@@ -216,7 +216,7 @@ export function WifiQrModal({
             className="space-y-3 py-2"
           >
             <div className="flex flex-col items-center gap-2 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)] text-[var(--v-fg)]">
+              <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] text-[var(--v-fg)]">
                 <Lock className="h-5 w-5" />
               </div>
               <div className="text-[14px] font-semibold tracking-tight">ปลดล็อก Wi-Fi QR Vault</div>
@@ -234,7 +234,7 @@ export function WifiQrModal({
               disabled={lockoutSec > 0}
               placeholder="กรอก PIN (4-8 หลัก)"
               aria-label="PIN ปลดล็อก Wi-Fi QR Vault"
-              className="w-full rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2.5 text-center font-mono text-[15px] tracking-widest outline-none focus:border-[var(--v-fg)] disabled:opacity-50"
+              className="w-full rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2.5 text-center font-mono text-[15px] tracking-widest outline-none focus:border-[var(--v-fg)] disabled:opacity-50"
             />
 
             {pinError && (
@@ -246,7 +246,7 @@ export function WifiQrModal({
             <button
               type="submit"
               disabled={lockoutSec > 0}
-              className="geist-btn-primary flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md text-[13px] font-medium disabled:opacity-50"
+              className="geist-btn-primary flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium disabled:opacity-50"
             >
               <Unlock className="h-4 w-4" />
               <span>{lockoutSec > 0 ? `รอปลดล็อก (${lockoutSec}s)` : 'ปลดล็อก'}</span>
@@ -255,7 +255,7 @@ export function WifiQrModal({
             <button
               type="button"
               onClick={handleClear}
-              className={`flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-md text-[12px] font-medium ${
+              className={`flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg text-[12px] font-medium ${
                 confirmClear
                   ? 'border border-[var(--v-red)]/35 bg-[var(--v-red)]/10 text-[var(--v-red)]'
                   : 'text-[var(--v-muted)]'
@@ -267,7 +267,7 @@ export function WifiQrModal({
           </form>
         ) : (
           <>
-            <div className="mb-3 flex flex-col items-center justify-center rounded-md border border-[var(--v-border)] bg-white p-3">
+            <div className="mb-3 flex flex-col items-center justify-center rounded-lg border border-[var(--v-border)] bg-white p-3">
               {dataUrl ? (
                 <img src={dataUrl} alt="Wi-Fi QR Code" className="h-40 w-40" />
               ) : (
@@ -284,7 +284,7 @@ export function WifiQrModal({
                 onChange={(e) => setSsid(e.target.value)}
                 placeholder="ชื่อ Wi-Fi (SSID)"
                 aria-label="ชื่อ Wi-Fi (SSID)"
-                className="w-full rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2 text-[13px] outline-none focus:border-[var(--v-fg)]"
+                className="w-full rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2 text-[13px] outline-none focus:border-[var(--v-fg)]"
               />
 
               <div
@@ -328,20 +328,20 @@ export function WifiQrModal({
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="รหัสผ่าน Hotspot"
                     aria-label="รหัสผ่าน Hotspot"
-                    className="w-full rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)] py-2 pl-3 pr-11 font-mono text-[13px] outline-none focus:border-[var(--v-fg)]"
+                    className="w-full rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] py-2 pl-3 pr-11 font-mono text-[13px] outline-none focus:border-[var(--v-fg)]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
-                    className="absolute right-0.5 flex h-10 w-10 items-center justify-center rounded-md text-[var(--v-muted)]"
+                    className="absolute right-0.5 flex h-10 w-10 items-center justify-center rounded-lg text-[var(--v-muted)]"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
               )}
 
-              <label className="flex min-h-[40px] cursor-pointer items-center justify-between rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2 text-[12px]">
+              <label className="flex min-h-[40px] cursor-pointer items-center justify-between rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2 text-[12px]">
                 <span className="flex items-center gap-1.5 font-medium">
                   <Lock className="h-3.5 w-3.5 text-[var(--v-fg)]" />
                   <span>เข้ารหัสด้วย PIN (AES-256-GCM)</span>
@@ -366,7 +366,7 @@ export function WifiQrModal({
                   onChange={(e) => setPin(e.target.value)}
                   placeholder="ตั้ง PIN (แนะนำ 6-8 หลัก)"
                   aria-label="ตั้ง PIN เข้ารหัส Vault"
-                  className="w-full rounded-md border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2 font-mono text-[13px] outline-none focus:border-[var(--v-fg)]"
+                  className="w-full rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2 font-mono text-[13px] outline-none focus:border-[var(--v-fg)]"
                 />
               )}
 
@@ -382,7 +382,7 @@ export function WifiQrModal({
                     type="button"
                     onClick={handleClear}
                     aria-label="ล้างค่าที่บันทึก"
-                    className="flex min-h-[44px] items-center justify-center gap-1 rounded-md border border-[var(--v-red)]/35 bg-[var(--v-red)]/10 px-3.5 text-[12px] font-medium text-[var(--v-red)]"
+                    className="flex min-h-[44px] items-center justify-center gap-1 rounded-lg border border-[var(--v-red)]/35 bg-[var(--v-red)]/10 px-3.5 text-[12px] font-medium text-[var(--v-red)]"
                   >
                     <Trash2 className="h-4 w-4" />
                     <span>{confirmClear ? 'ยืนยันล้าง?' : 'ล้าง'}</span>
@@ -391,7 +391,7 @@ export function WifiQrModal({
                 <button
                   type="button"
                   onClick={() => void handleSave()}
-                  className="geist-btn-primary min-h-[44px] flex-1 rounded-md text-[13px] font-medium"
+                  className="geist-btn-primary min-h-[44px] flex-1 rounded-lg text-[13px] font-medium"
                 >
                   {usePinVault ? 'เข้ารหัสและบันทึก' : 'บันทึกไว้ในเครื่อง'}
                 </button>

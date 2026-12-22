@@ -49,7 +49,7 @@ import type {
   WifiQrConfig
 } from './types/router';
 
-const APP_VERSION = 'v2.6';
+const APP_VERSION = 'v2.6.1';
 const POLL_MS = 2500;
 const PROBE_EVERY_TICKS = 2;
 const MAX_PING_POINTS = 18;
@@ -124,7 +124,7 @@ function formatBytes(bytes: number): string {
 function SignalBars({ level }: { level: number }) {
   const heights = [6, 9, 12, 15];
   return (
-    <div className="inline-flex items-end gap-[2.5px]" aria-label={`ความแรงสัญญาณ ${level} จาก 4 ขีด`}>
+    <div role="img" className="inline-flex items-end gap-[2.5px]" aria-label={`ความแรงสัญญาณ ${level} จาก 4 ขีด`}>
       {heights.map((h, idx) => {
         const filled = idx < level;
         const barColor =
@@ -838,7 +838,7 @@ export default function App() {
                       <div className="flex items-center gap-1.5 truncate text-[13px] font-medium">
                         <span className="truncate">{dev.hostname ?? dev.ip}</span>
                         {!isTrusted && (
-                          <span className="shrink-0 rounded-full bg-[#ff453a] px-2 py-0.5 text-[11px] font-semibold leading-none text-white">
+                          <span className="shrink-0 rounded-full bg-[var(--v-red)] px-2 py-0.5 text-[11px] font-semibold leading-none text-white">
                             แปลกปลอม
                           </span>
                         )}
@@ -1003,7 +1003,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="min-h-[32px] px-1 font-sans font-medium text-[var(--v-blue)]"
+              className="min-h-[36px] px-1.5 font-sans font-medium text-[var(--v-blue)]"
             >
               • โหลด OTA ใหม่
             </button>

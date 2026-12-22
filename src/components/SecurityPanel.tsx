@@ -78,7 +78,7 @@ export function SecurityPanel({
   };
 
   const ringColor =
-    audit.status === 'alert' ? '#ff6166' : audit.status === 'warning' ? '#f5a623' : '#30d158';
+    audit.status === 'alert' ? 'var(--v-red)' : audit.status === 'warning' ? 'var(--v-amber)' : 'var(--v-green)';
   const radius = 19;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - audit.score / 100);

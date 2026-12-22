@@ -45,7 +45,7 @@ export function LatencySparkline({ values }: LatencySparklineProps) {
   const areaPath = `${linePath} L ${last.x.toFixed(1)} ${height} L ${points[0].x.toFixed(1)} ${height} Z`;
 
   const latest = valid[valid.length - 1];
-  const color = latest >= 250 ? '#f5a623' : latest >= 120 ? '#3291ff' : '#30d158';
+  const color = latest >= 250 ? 'var(--v-amber)' : latest >= 120 ? 'var(--v-blue)' : 'var(--v-green)';
 
   return (
     <div className="overflow-hidden rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)]">
@@ -61,7 +61,7 @@ export function LatencySparkline({ values }: LatencySparklineProps) {
           <line x1="0" y1={height * 0.65} x2={width} y2={height * 0.65} stroke="var(--v-border)" strokeWidth="0.75" strokeDasharray="2 3" />
           <path d={areaPath} fill={`url(#${gradId})`} />
           <path d={linePath} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          {points.map((p, i) => (p.failed ? <circle key={i} cx={p.x} cy={p.y} r="2.75" fill="#ff6166" /> : null))}
+          {points.map((p, i) => (p.failed ? <circle key={i} cx={p.x} cy={p.y} r="2.75" fill="var(--v-red)" /> : null))}
           <circle cx={last.x} cy={last.y} r="5.5" fill={color} fillOpacity="0.22" />
           <circle cx={last.x} cy={last.y} r="2.8" fill={color} />
         </svg>
