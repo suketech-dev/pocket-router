@@ -595,10 +595,6 @@ export default function App() {
     }
   }, [capProgressPct, dataCapMb, showNotice]);
 
-  const handleOpenSecurityView = () => {
-    setActiveNav('tools');
-    setToolTab('security');
-  };
 
   const handleScanDevices = useCallback(async () => {
     if (isScanning) return;
