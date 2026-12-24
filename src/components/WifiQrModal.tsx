@@ -331,13 +331,13 @@ export function WifiQrModal({
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="รหัสผ่าน Hotspot"
                     aria-label="รหัสผ่าน Hotspot"
-                    className="w-full rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] py-2 pl-3 pr-11 font-mono text-[13px] outline-none focus:border-[var(--v-fg)]"
+                    className="w-full rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] py-2.5 pl-3 pr-12 font-mono text-[13px] outline-none focus:border-[var(--v-fg)]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
-                    className="absolute right-0.5 flex h-10 w-10 items-center justify-center rounded-lg text-[var(--v-muted)]"
+                    className="absolute right-0.5 flex h-11 w-11 items-center justify-center rounded-lg text-[var(--v-muted)]"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>

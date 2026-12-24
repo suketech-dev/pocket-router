@@ -895,7 +895,7 @@ export default function App() {
       >
       {/* Full-Width Top Bar */}
       <header className="geist-topbar flex w-full shrink-0 items-center justify-between pb-3">
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--v-fg)]">
             <svg viewBox="0 0 24 24" className="h-4 w-4 fill-[var(--v-bg)]" aria-hidden="true">
               <path d="M12 3L22 20H2L12 3Z" />
@@ -926,7 +926,7 @@ export default function App() {
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={handleOpenSecurityView}

@@ -67,15 +67,15 @@ function SpeedCurve({ samples, color }: { samples: number[]; color: string }) {
 }
 
 function readinessDot(level: 'ready' | 'fair' | 'poor'): string {
-  if (level === 'ready') return 'bg-[#30d158]';
-  if (level === 'fair') return 'bg-[#f5a623]';
+  if (level === 'ready') return 'bg-[var(--v-green)]';
+  if (level === 'fair') return 'bg-[var(--v-amber)]';
   return 'bg-[var(--v-red)]';
 }
 
 function gradeBadgeClass(tone: 'green' | 'blue' | 'amber' | 'red'): string {
-  if (tone === 'green') return 'border-[#30d158]/35 bg-[#30d158]/10 text-[#30d158]';
-  if (tone === 'blue') return 'border-[#3291ff]/35 bg-[#3291ff]/10 text-[var(--v-blue)]';
-  if (tone === 'amber') return 'border-[#f5a623]/35 bg-[#f5a623]/10 text-[var(--v-amber)]';
+  if (tone === 'green') return 'border-[#30d158]/35 bg-[var(--v-green)]/10 text-[var(--v-green)]';
+  if (tone === 'blue') return 'border-[var(--v-blue)]/35 bg-[var(--v-blue)]/10 text-[var(--v-blue)]';
+  if (tone === 'amber') return 'border-[#f5a623]/35 bg-[var(--v-amber)]/10 text-[var(--v-amber)]';
   return 'border-[var(--v-red)]/35 bg-[var(--v-red)]/10 text-[var(--v-red)]';
 }
 
@@ -175,7 +175,7 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
         : 'ความเร็วดาวน์โหลดสด'
     : 'ดาวน์โหลดล่าสุด';
 
-  const curveColor = running && progress?.phase === 'upload' ? '#3291ff' : '#30d158';
+  const curveColor = running && progress?.phase === 'upload' ? 'var(--v-blue)' : 'var(--v-green)';
   const curveSamples = running ? (progress?.samples ?? []) : lastCurve;
 
   return (
@@ -187,7 +187,7 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
             ผ่าน <span className="font-mono font-medium text-[var(--v-fg)]">{networkLabel}</span>
           </span>
           {activeColo && (
-            <span className="shrink-0 rounded border border-[var(--v-border)] bg-[var(--v-surface-2)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--v-muted)]">
+            <span className="shrink-0 rounded border border-[var(--v-border)] bg-[var(--v-surface-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--v-muted)]">
               CF · {activeColo}
             </span>
           )}
@@ -294,7 +294,7 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
       {latest?.error && !running && (
         <div
           role="alert"
-          className="rounded-lg border border-[#f5a623]/40 bg-[#f5a623]/10 px-3 py-2 text-[12px] text-[var(--v-amber)]"
+          className="rounded-lg border border-[#f5a623]/40 bg-[var(--v-amber)]/10 px-3 py-2 text-[12px] text-[var(--v-amber)]"
         >
           {latest.error}
         </div>
@@ -304,7 +304,7 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2.5">
           <div className="flex items-center gap-1 text-[11px] text-[var(--v-muted)]">
-            <ArrowDown className="h-3.5 w-3.5 text-[#30d158]" />
+            <ArrowDown className="h-3.5 w-3.5 text-[var(--v-green)]" />
             <span>ดาวน์โหลด</span>
           </div>
           <div className="mt-1 font-mono text-[16px] font-semibold tabular-nums text-[var(--v-fg)]">
@@ -312,7 +312,7 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
             <span className="ml-1 text-[11px] font-normal text-[var(--v-muted)]">Mbps</span>
           </div>
           {latest?.peakDownloadMbps != null && (
-            <div className="mt-0.5 font-mono text-[10px] text-[var(--v-muted)]">
+            <div className="mt-0.5 font-mono text-[11px] text-[var(--v-muted)]">
               สูงสุด {latest.peakDownloadMbps} Mbps
             </div>
           )}
@@ -327,7 +327,7 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
             {latest?.uploadMbps != null ? latest.uploadMbps : '--'}
             <span className="ml-1 text-[11px] font-normal text-[var(--v-muted)]">Mbps</span>
           </div>
-          <div className="mt-0.5 font-mono text-[10px] text-[var(--v-muted)]">
+          <div className="mt-0.5 font-mono text-[11px] text-[var(--v-muted)]">
             {latest?.presetMb ? `ชุดทดสอบ ${latest.presetMb} MB` : 'Cloudflare Edge'}
           </div>
         </div>
@@ -338,7 +338,7 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
             {latest?.avgPingMs != null ? latest.avgPingMs : '--'}
             <span className="ml-1 text-[11px] font-normal text-[var(--v-muted)]">ms</span>
           </div>
-          <div className="mt-0.5 font-mono text-[10px] text-[var(--v-muted)]">
+          <div className="mt-0.5 font-mono text-[11px] text-[var(--v-muted)]">
             Jitter {latest?.jitterMs != null ? `${latest.jitterMs} ms` : '--'}
           </div>
         </div>
@@ -348,7 +348,7 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
           <div className="mt-1 font-mono text-[16px] font-semibold tabular-nums text-[var(--v-fg)]">
             {latest ? `${latest.packetLossPct}%` : '--'}
           </div>
-          <div className="mt-0.5 font-mono text-[10px] text-[var(--v-muted)]">
+          <div className="mt-0.5 font-mono text-[11px] text-[var(--v-muted)]">
             {latest?.minPingMs != null ? `ต่ำสุด ${latest.minPingMs} ms` : '5 ตัวอย่าง'}
           </div>
         </div>

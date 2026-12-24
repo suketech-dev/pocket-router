@@ -200,7 +200,7 @@ export function NearbyScannerPanel({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 text-[13px] font-medium leading-snug text-[var(--v-fg)]">
                       <span className="truncate">{dev.name}</span>
-                      <span className="shrink-0 rounded border border-[var(--v-border)] bg-[var(--v-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--v-muted)]">
+                      <span className="shrink-0 rounded border border-[var(--v-border)] bg-[var(--v-surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--v-muted)]">
                         {dev.kind === 'wifi_5' ? '5G' : '2.4G'}
                       </span>
                     </div>

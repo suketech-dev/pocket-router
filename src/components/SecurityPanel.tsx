@@ -235,7 +235,7 @@ export function SecurityPanel({
             audit.status === 'alert'
               ? 'border-[var(--v-red)]/35 bg-[var(--v-red)]/10 text-[var(--v-red)]'
               : audit.status === 'warning'
-                ? 'border-[#f5a623]/40 bg-[#f5a623]/10 text-[var(--v-amber)]'
+                ? 'border-[var(--v-amber)]/40 bg-[var(--v-amber)]/10 text-[var(--v-amber)]'
                 : 'border-[var(--v-green)]/35 bg-[var(--v-green)]/10 text-[var(--v-green)]'
           }`}
         >
@@ -272,7 +272,7 @@ export function SecurityPanel({
                 >
                   <div className="min-w-0 font-mono text-[11px]">
                     <div className="truncate font-semibold text-[var(--v-fg)]">{dev.ip}</div>
-                    <div className="truncate text-[10px] text-[var(--v-muted)]">
+                    <div className="truncate text-[11px] text-[var(--v-muted)]">
                       {dev.mac ?? 'ไม่ทราบ MAC'}
                     </div>
                   </div>
@@ -508,7 +508,7 @@ export function SecurityPanel({
                   <div className="truncate text-[12px] font-medium text-[var(--v-fg)]">
                     {item.label || item.ip}
                   </div>
-                  <div className="truncate font-mono text-[10px] text-[var(--v-muted)]">
+                  <div className="truncate font-mono text-[11px] text-[var(--v-muted)]">
                     {item.mac ?? item.ip}
                   </div>
                 </div>

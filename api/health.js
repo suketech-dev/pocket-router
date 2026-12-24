@@ -9,8 +9,8 @@ export default function handler(req, res) {
   return res.status(200).json({
     ok: true,
     service: 'pocket-router-api',
-    version: 'v4.5.0',
-    build: '2026.12.24.8',
+    version: 'v4.5.1',
+    build: '2026.12.24.9',
     storage: getStorageMode(),
     webhookConfigured: Boolean(process.env.ALERT_WEBHOOK_URL),
     serverTime: Date.now()
