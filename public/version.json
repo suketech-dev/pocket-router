@@ -1,5 +1,5 @@
 {
-  "version": "v4.0.2",
-  "build": "2026.12.22.5",
-  "notes": "แก้ TS2448 (ย้ายลำดับประกาศ sessionTotalBytes ก่อน pushCloudNow) ให้ CI และ Vercel บิลด์ผ่าน"
+  "version": "v4.1.0",
+  "build": "2026.12.24.1",
+  "notes": "เพิ่มระบบสแกนอุปกรณ์รอบข้าง (Bluetooth BLE + Wi-Fi 2.4G/5G Environment) ในแท็บอุปกรณ์"
 }

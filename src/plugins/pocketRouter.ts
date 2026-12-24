@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type {
   ConnectedDevicesResult,
+  NearbyScanResult,
   PermissionStatusResult,
   RouterSnapshot
 } from '../types/router';
@@ -10,6 +11,7 @@ export interface PocketRouterPlugin {
   requestPermissions(): Promise<PermissionStatusResult>;
   getRouterSnapshot(): Promise<RouterSnapshot>;
   scanConnectedDevices(): Promise<ConnectedDevicesResult>;
+  scanNearbyEnvironment?(): Promise<NearbyScanResult>;
   setKeepAlive(options: { enabled: boolean }): Promise<{ active: boolean; startedAt: number | null }>;
   openHotspotSettings(): Promise<{ opened: boolean }>;
 }
@@ -93,6 +95,33 @@ const WebFallbackPocketRouter: PocketRouterPlugin = {
     webKeepAlive = options.enabled;
     webKeepAliveStart = options.enabled ? Date.now() : null;
     return { active: webKeepAlive, startedAt: webKeepAliveStart };
+  },
+  async scanNearbyEnvironment(): Promise<NearbyScanResult> {
+    await new Promise((r) => setTimeout(r, 350));
+    return {
+      devices: [
+        {
+          id: 'wifi:preview-5g',
+          name: 'AIS_5G_Home (Preview)',
+          kind: 'wifi_5',
+          rssiDbm: -58,
+          detail: 'CH 149 · 5 GHz · WPA2',
+          seenAt: Date.now(),
+          source: 'native_wifi'
+        },
+        {
+          id: 'wifi:preview-24g',
+          name: 'TRUE_2.4G_Office (Preview)',
+          kind: 'wifi_24',
+          rssiDbm: -71,
+          detail: 'CH 6 · 2.4 GHz · WPA2',
+          seenAt: Date.now(),
+          source: 'native_wifi'
+        }
+      ],
+      scannedAt: Date.now(),
+      note: 'โหมดพรีวิวเว็บ: แสดงข้อมูลตัวอย่าง Wi-Fi รอบข้าง'
+    };
   },
   async openHotspotSettings() {
     return { opened: false };

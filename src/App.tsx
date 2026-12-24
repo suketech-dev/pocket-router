@@ -16,6 +16,7 @@ import {
   LayoutGrid,
   Power,
   QrCode,
+  Radar,
   Radio,
   RefreshCw,
   RotateCcw,
@@ -51,6 +52,7 @@ import { WifiQrModal } from './components/WifiQrModal';
 import { SpeedTestPanel } from './components/SpeedTestPanel';
 import { SecurityPanel } from './components/SecurityPanel';
 import { CloudServicePanel } from './components/CloudServicePanel';
+import { NearbyScannerPanel } from './components/NearbyScannerPanel';
 import {
   createFreshCredentials,
   fetchRemoteTelemetry,
@@ -95,6 +97,7 @@ interface RouterPrefs {
 
 type MainNavTab = 'overview' | 'clients' | 'tools';
 type ToolSubTab = 'cloud' | 'security' | 'speed';
+type ClientSubTab = 'hotspot' | 'nearby';
 
 function loadPrefs(): RouterPrefs {
   try {
@@ -175,6 +178,7 @@ export default function App() {
   const initialPrefs = useMemo(loadPrefs, []);
   const [activeNav, setActiveNav] = useState<MainNavTab>('overview');
   const [toolTab, setToolTab] = useState<ToolSubTab>('security');
+  const [clientTab, setClientTab] = useState<ClientSubTab>('hotspot');
   const [snapshot, setSnapshot] = useState<RouterSnapshot | null>(null);
   const [permissions, setPermissions] = useState<PermissionStatusResult | null>(null);
   const [probe, setProbe] = useState<ProbeResult>({
@@ -1093,10 +1097,54 @@ export default function App() {
         </main>
       )}
 
-      {/* VIEW 2: CLIENTS & HOTSPOT */}
+      {/* VIEW 2: CLIENTS & NEARBY SCANNER */}
       {activeNav === 'clients' && (
         <main className="flex flex-col gap-3">
           <section className="geist-card rounded-xl p-4">
+            <div
+              role="tablist"
+              aria-label="มุมมองอุปกรณ์"
+              className="mb-3.5 grid w-full grid-cols-2 border-b border-[var(--v-border)] text-[13px]"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={clientTab === 'hotspot'}
+                onClick={() => setClientTab('hotspot')}
+                className={`flex min-h-[44px] items-center justify-center gap-1.5 border-b-2 font-medium transition ${
+                  clientTab === 'hotspot'
+                    ? 'border-[var(--v-fg)] font-semibold text-[var(--v-fg)]'
+                    : 'border-transparent text-[var(--v-muted)]'
+                }`}
+              >
+                <Users className="h-4 w-4" />
+                <span>ในวง Hotspot</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={clientTab === 'nearby'}
+                onClick={() => setClientTab('nearby')}
+                className={`flex min-h-[44px] items-center justify-center gap-1.5 border-b-2 font-medium transition ${
+                  clientTab === 'nearby'
+                    ? 'border-[var(--v-fg)] font-semibold text-[var(--v-fg)]'
+                    : 'border-transparent text-[var(--v-muted)]'
+                }`}
+              >
+                <Radar className="h-4 w-4" />
+                <span>สแกนรอบข้าง</span>
+              </button>
+            </div>
+
+            {clientTab === 'nearby' ? (
+              <NearbyScannerPanel
+                nearby24GhzAps={ap24}
+                nearby5GhzAps={ap5}
+                onRefreshRf={() => void refresh(false)}
+                onNotice={showNotice}
+              />
+            ) : (
+              <>
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 <Users className="h-4 w-4 shrink-0 text-[var(--v-fg)]" />
@@ -1186,6 +1234,8 @@ export default function App() {
               <div className="rounded-xl border border-dashed border-[var(--v-border-strong)] bg-[var(--v-surface-2)] px-4 py-6 text-center text-[13px] leading-snug text-[var(--v-muted)]">
                 {scanResult?.note ?? 'กด "สแกนวง" เพื่อตรวจหาเครื่องที่เกาะและตรวจจับอุปกรณ์แปลกปลอม'}
               </div>
+            )}
+              </>
             )}
           </section>
 

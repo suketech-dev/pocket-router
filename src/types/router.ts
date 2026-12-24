@@ -93,3 +93,21 @@ export interface WifiQrConfig {
   password: string;
   encryption: 'WPA' | 'nopass';
 }
+
+export type NearbyDeviceKind = 'bluetooth' | 'wifi_24' | 'wifi_5';
+
+export interface NearbyDevice {
+  id: string;
+  name: string;
+  kind: NearbyDeviceKind;
+  rssiDbm: number | null;
+  detail: string;
+  seenAt: number;
+  source: 'web_bluetooth' | 'native_wifi' | 'native_ble';
+}
+
+export interface NearbyScanResult {
+  devices: NearbyDevice[];
+  scannedAt: number;
+  note?: string;
+}
