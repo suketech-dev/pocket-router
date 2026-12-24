@@ -1,8 +1,8 @@
 {
-  "version": "v4.3.0",
-  "build": "2026.12.24.5",
-  "minVersion": "v4.2.0",
-  "forceUpdate": false,
-  "forceReason": "อัปเกรดระบบวัดสปีด (Pro Speed Test: อัปโหลด, เลือกขนาด 2/10/25 MB, กราฟเรียลไทม์)",
-  "notes": "อัปเกรดวัดสปีด v4.3.0: เพิ่มวัดอัปโหลด, เลือกชุดทดสอบ 2/10/25 MB, กราฟสปีดสด, เกรดคุณภาพ และแสดง Cloudflare Edge PoP"
+  "version": "v4.3.1",
+  "build": "2026.12.24.6",
+  "minVersion": "v4.3.1",
+  "forceUpdate": true,
+  "forceReason": "เปิดใช้งาน Force Update ทุกแพตช์อัตโนมัติ เพื่อให้ทุกเครื่องรันเวอร์ชันล่าสุดเสมอ",
+  "notes": "บังคับ Force Update ทุกแพตช์อัตโนมัติทั้งฝั่ง manifest และ client (ALWAYS_FORCE_UPDATE)"
 }

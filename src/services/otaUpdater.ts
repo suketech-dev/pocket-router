@@ -1,5 +1,6 @@
-export const CURRENT_APP_VERSION = 'v4.3.0';
-export const CURRENT_BUILD_ID = '2026.12.24.5';
+export const CURRENT_APP_VERSION = 'v4.3.1';
+export const CURRENT_BUILD_ID = '2026.12.24.6';
+export const ALWAYS_FORCE_UPDATE = true;
 
 export interface OtaPatchInfo {
   version: string;
@@ -71,7 +72,7 @@ export async function checkForOtaPatchDetailed(timeoutMs = 5000): Promise<OtaChe
     const belowMin =
       minVersion !== undefined && compareSemver(CURRENT_APP_VERSION, minVersion) < 0;
     const forceFlag = Boolean(data.forceUpdate);
-    const isForced = forceFlag || belowMin;
+    const isForced = ALWAYS_FORCE_UPDATE || forceFlag || belowMin;
 
     return {
       status: 'update',
@@ -79,7 +80,7 @@ export async function checkForOtaPatchDetailed(timeoutMs = 5000): Promise<OtaChe
         version: remoteVersion,
         build: remoteBuild,
         minVersion,
-        forceUpdate: forceFlag,
+        forceUpdate: forceFlag || ALWAYS_FORCE_UPDATE,
         isForced,
         forceReason: typeof data.forceReason === 'string' ? data.forceReason : undefined,
         notes: typeof data.notes === 'string' ? data.notes : undefined
