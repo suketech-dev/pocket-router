@@ -41,8 +41,10 @@ import {
   computeSecurityAudit,
   getDeviceKey,
   hasEncryptedQrVault,
+  loadPasswordRotatedAt,
   loadSecurityLogs,
   loadTrustedDevices,
+  markPasswordRotated,
   saveTrustedDevices,
   type SecurityLogEntry,
   type TrustedDevice
@@ -196,6 +198,7 @@ export default function App() {
   const [trustedDevices, setTrustedDevices] = useState<TrustedDevice[]>(loadTrustedDevices);
   const [securityLogs, setSecurityLogs] = useState<SecurityLogEntry[]>(loadSecurityLogs);
   const [vaultLocked, setVaultLocked] = useState<boolean>(() => hasEncryptedQrVault());
+  const [passwordRotatedAt, setPasswordRotatedAt] = useState<number | null>(loadPasswordRotatedAt);
   const [isScanning, setIsScanning] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
@@ -256,9 +259,10 @@ export default function App() {
         scanResult?.devices ?? [],
         trustedDevices,
         qrConfig,
-        vaultLocked
+        vaultLocked,
+        passwordRotatedAt
       ),
-    [scanResult, trustedDevices, qrConfig, vaultLocked]
+    [scanResult, trustedDevices, qrConfig, vaultLocked, passwordRotatedAt]
   );
 
   const trustedKeySet = useMemo(
@@ -596,6 +600,24 @@ export default function App() {
     }
     setTrustedDevices(next);
     saveTrustedDevices(next);
+  };
+
+  const handleRevokeTrusted = (key: string) => {
+    const target = trustedDevices.find((t) => t.key === key);
+    const next = trustedDevices.filter((t) => t.key !== key);
+    setTrustedDevices(next);
+    saveTrustedDevices(next);
+    if (target) {
+      setSecurityLogs(appendSecurityLog('warn', `ถอดสิทธิ์เชื่อถือ: ${target.label || target.ip}`));
+      showNotice(`ถอด ${target.label || target.ip} ออกจากรายการเชื่อถือแล้ว`);
+    }
+  };
+
+  const handleMarkPasswordRotated = () => {
+    const ts = markPasswordRotated();
+    setPasswordRotatedAt(ts);
+    setSecurityLogs(appendSecurityLog('info', 'บันทึกรอบเปลี่ยนรหัสผ่าน Hotspot ล่าสุดแล้ว'));
+    showNotice('บันทึกการเปลี่ยนรหัสผ่านเรียบร้อย (รอบถัดไป 30 วัน)');
   };
 
   const handleToggleKeepAlive = async () => {
@@ -1486,15 +1508,20 @@ export default function App() {
               <SecurityPanel
                 audit={securityAudit}
                 logs={securityLogs}
+                trustedDevices={trustedDevices}
                 onClearLogs={() => {
                   clearSecurityLogs();
                   setSecurityLogs([]);
                   showNotice('ล้างบันทึกความปลอดภัยแล้ว');
                 }}
-                onPasswordGenerated={() => {
-                  setSecurityLogs(appendSecurityLog('info', 'สร้างรหัสผ่าน Hotspot ใหม่ (16 ตัว CSPRNG)'));
+                onPasswordGenerated={(_pwd, len) => {
+                  setSecurityLogs(appendSecurityLog('info', `สร้างรหัสผ่าน Hotspot ใหม่ (${len} ตัว CSPRNG)`));
                 }}
+                onMarkPasswordRotated={handleMarkPasswordRotated}
+                onTrustDevice={handleToggleTrust}
+                onRevokeTrusted={handleRevokeTrusted}
                 onOpenHotspotSettings={() => void handleOpenSettings()}
+                onOpenQrVault={() => setQrOpen(true)}
               />
             ) : (
               <SpeedTestPanel networkLabel={speedLabel} />

@@ -1,8 +1,8 @@
 {
-  "version": "v4.3.1",
-  "build": "2026.12.24.6",
-  "minVersion": "v4.3.1",
+  "version": "v4.4.0",
+  "build": "2026.12.24.7",
+  "minVersion": "v4.4.0",
   "forceUpdate": true,
-  "forceReason": "เปิดใช้งาน Force Update ทุกแพตช์อัตโนมัติ เพื่อให้ทุกเครื่องรันเวอร์ชันล่าสุดเสมอ",
-  "notes": "บังคับ Force Update ทุกแพตช์อัตโนมัติทั้งฝั่ง manifest และ client (ALWAYS_FORCE_UPDATE)"
+  "forceReason": "อัปเกรด Security Center Pro (ตรวจ 5 จุด, จัดการอุปกรณ์ที่เชื่อถือ, ตรวจ Public IP, สุ่มรหัส 12-24 ตัว)",
+  "notes": "อัปเกรดโมดูลความปลอดภัย v4.4.0: ตรวจ 5 จุด (เพิ่มรอบเปลี่ยนรหัส 30 วัน + ความเป็นส่วนตัว SSID), การ์ดจัดการผู้บุกรุก, ตรวจ Public IP/ASN, สุ่มรหัส CSPRNG แบบไร้ bias (12-24 ตัว) และกรอง/คัดลอก Log"
 }

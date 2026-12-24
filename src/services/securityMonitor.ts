@@ -19,6 +19,7 @@ export interface SecurityCheckItem {
   id: string;
   label: string;
   passed: boolean;
+  severity: 'ok' | 'warn' | 'alert';
   detail: string;
 }
 
@@ -27,12 +28,34 @@ export interface SecurityAudit {
   status: 'safe' | 'warning' | 'alert';
   unknownDevices: ConnectedDevice[];
   checks: SecurityCheckItem[];
+  daysSinceRotation: number | null;
 }
+
+export interface NetworkPrivacyReport {
+  checkedAt: number;
+  publicIp: string | null;
+  country: string | null;
+  city: string | null;
+  asn: string | null;
+  colo: string | null;
+  tlsActive: boolean;
+  error?: string;
+}
+
+export type PasswordLength = 12 | 16 | 20 | 24;
 
 const TRUSTED_KEY = 'pocket_router_trusted_devices_v1';
 const LOG_KEY = 'pocket_router_security_log_v1';
 const VAULT_KEY = 'pocket_router_qr_vault_v1';
-const MAX_LOGS = 20;
+const ROTATION_KEY = 'pocket_router_pwd_rotated_at_v1';
+const MAX_LOGS = 40;
+const ROTATION_MAX_DAYS = 30;
+
+const UPPER_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const LOWER_CHARS = 'abcdefghijkmnopqrstuvwxyz';
+const DIGIT_CHARS = '23456789';
+const SYMBOL_CHARS = '!@#$%&*';
+const ALL_CHARS = UPPER_CHARS + LOWER_CHARS + DIGIT_CHARS + SYMBOL_CHARS;
 
 export function getDeviceKey(dev: Pick<ConnectedDevice, 'mac' | 'ip'>): string {
   return dev.mac ? `mac:${dev.mac.toLowerCase()}` : `ip:${dev.ip}`;
@@ -55,6 +78,26 @@ export function saveTrustedDevices(list: TrustedDevice[]): void {
   } catch {
     // ignore storage errors
   }
+}
+
+export function loadPasswordRotatedAt(): number | null {
+  try {
+    const raw = localStorage.getItem(ROTATION_KEY);
+    if (!raw) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+export function markPasswordRotated(ts = Date.now()): number {
+  try {
+    localStorage.setItem(ROTATION_KEY, String(ts));
+  } catch {
+    // ignore
+  }
+  return ts;
 }
 
 export function loadSecurityLogs(): SecurityLogEntry[] {
@@ -96,17 +139,55 @@ export function clearSecurityLogs(): void {
 }
 
 /**
- * Cryptographically secure password generator using Web Crypto API (CSPRNG).
+ * Unbiased uniform random integer in [0, maxExclusive) using rejection sampling over Web Crypto CSPRNG.
  */
-export function generateStrongPassword(length = 16): string {
-  const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';
-  const bytes = new Uint32Array(length);
-  crypto.getRandomValues(bytes);
-  let out = '';
-  for (let i = 0; i < length; i++) {
-    out += charset[bytes[i] % charset.length];
+function randomIntUnbiased(maxExclusive: number): number {
+  const limit = Math.floor(0x1_0000_0000 / maxExclusive) * maxExclusive;
+  const buf = new Uint32Array(1);
+  while (true) {
+    crypto.getRandomValues(buf);
+    if (buf[0] < limit) {
+      return buf[0] % maxExclusive;
+    }
   }
-  return out;
+}
+
+/**
+ * Cryptographically secure password generator using Web Crypto CSPRNG with rejection sampling
+ * and guaranteed coverage of uppercase, lowercase, digit, and symbol classes.
+ */
+export function generateStrongPassword(length: PasswordLength | number = 16): string {
+  const safeLen = Math.max(12, Math.min(64, Math.floor(length)));
+  const chars: string[] = [
+    UPPER_CHARS[randomIntUnbiased(UPPER_CHARS.length)],
+    LOWER_CHARS[randomIntUnbiased(LOWER_CHARS.length)],
+    DIGIT_CHARS[randomIntUnbiased(DIGIT_CHARS.length)],
+    SYMBOL_CHARS[randomIntUnbiased(SYMBOL_CHARS.length)]
+  ];
+
+  for (let i = chars.length; i < safeLen; i++) {
+    chars.push(ALL_CHARS[randomIntUnbiased(ALL_CHARS.length)]);
+  }
+
+  // Fisher-Yates shuffle using unbiased CSPRNG
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = randomIntUnbiased(i + 1);
+    const tmp = chars[i];
+    chars[i] = chars[j];
+    chars[j] = tmp;
+  }
+  return chars.join('');
+}
+
+export function estimatePasswordEntropyBits(password: string): number {
+  if (!password) return 0;
+  let pool = 0;
+  if (/[a-z]/.test(password)) pool += 26;
+  if (/[A-Z]/.test(password)) pool += 26;
+  if (/\d/.test(password)) pool += 10;
+  if (/[^A-Za-z0-9]/.test(password)) pool += 24;
+  if (pool === 0) return 0;
+  return Math.round(password.length * Math.log2(pool));
 }
 
 export function isStrongPassword(password: string): boolean {
@@ -117,11 +198,18 @@ export function isStrongPassword(password: string): boolean {
   return hasUpper && hasLower && hasDigit;
 }
 
+export function hasRevealingSsid(ssid: string): boolean {
+  const cleaned = ssid.trim();
+  if (!cleaned) return false;
+  return /(galaxy|samsung|a55|androidap|iphone|xiaomi|redmi|oppo|vivo|0[689]\d{8})/i.test(cleaned);
+}
+
 export function computeSecurityAudit(
   scannedDevices: ConnectedDevice[],
   trustedList: TrustedDevice[],
   qrConfig: WifiQrConfig,
-  vaultLocked: boolean
+  vaultLocked: boolean,
+  lastRotatedAt: number | null = loadPasswordRotatedAt()
 ): SecurityAudit {
   const trustedKeys = new Set(trustedList.map((t) => t.key));
   const unknownDevices = scannedDevices.filter((d) => !trustedKeys.has(getDeviceKey(d)));
@@ -132,50 +220,136 @@ export function computeSecurityAudit(
     !qrConfig.password || (hasEncryptedWifi && isStrongPassword(qrConfig.password));
   const vaultSafe = vaultLocked || !qrConfig.password;
 
+  const daysSinceRotation =
+    lastRotatedAt != null
+      ? Math.max(0, Math.floor((Date.now() - lastRotatedAt) / 86_400_000))
+      : null;
+  const rotationFresh = daysSinceRotation !== null && daysSinceRotation <= ROTATION_MAX_DAYS;
+  const ssidClean = !hasRevealingSsid(qrConfig.ssid);
+
   const checks: SecurityCheckItem[] = [
     {
       id: 'intruders',
-      label: 'อุปกรณ์แปลกปลอม',
+      label: 'อุปกรณ์แปลกปลอมในวง',
       passed: noIntruder,
+      severity: noIntruder ? 'ok' : 'alert',
       detail: noIntruder
         ? scannedDevices.length > 0
           ? `เชื่อถือครบทั้ง ${scannedDevices.length} เครื่อง`
           : 'ยังไม่พบอุปกรณ์แปลกปลอม'
-        : `พบ ${unknownDevices.length} เครื่องที่ยังไม่ได้ยืนยัน`
+        : `พบ ${unknownDevices.length} เครื่องที่ยังไม่ได้ยืนยันในรายการเชื่อถือ`
     },
     {
       id: 'encryption',
       label: 'การเข้ารหัส Wi-Fi',
       passed: hasEncryptedWifi && passwordStrong,
+      severity: !hasEncryptedWifi ? 'alert' : passwordStrong ? 'ok' : 'warn',
       detail: !hasEncryptedWifi
-        ? 'เปิด Wi-Fi แบบไม่มีรหัส (เสี่ยงสูง)'
+        ? 'เปิด Wi-Fi แบบไม่มีรหัสผ่าน (เสี่ยงสูงมาก)'
         : passwordStrong
-          ? 'WPA2/WPA3 รหัสผ่านแข็งแรง'
-          : 'รหัสผ่านสั้นกว่า 12 ตัวอักษรหรือไม่ผสมตัวพิมพ์ใหญ่/เล็ก/ตัวเลข'
+          ? qrConfig.password
+            ? `WPA2/WPA3 แข็งแรง (~${estimatePasswordEntropyBits(qrConfig.password)} bits)`
+            : 'WPA2/WPA3 (ตั้งค่าพร้อมใช้งาน)'
+          : 'รหัสผ่านสั้นกว่า 12 ตัวอักษรหรือไม่ผสมตัวใหญ่/เล็ก/ตัวเลข'
     },
     {
       id: 'vault',
-      label: 'ล็อกรหัสผ่านในเครื่อง (AES-GCM)',
+      label: 'ล็อกรหัสผ่านในเครื่อง (AES-256-GCM)',
       passed: vaultSafe,
+      severity: vaultSafe ? 'ok' : 'warn',
       detail: vaultLocked
-        ? 'เข้ารหัสด้วย PIN (AES-256-GCM)'
+        ? 'เข้ารหัสด้วย PIN (PBKDF2 120k + AES-256-GCM)'
         : qrConfig.password
-          ? 'เก็บรหัสแบบไม่ล็อก PIN'
-          : 'ไม่ได้บันทึกรหัสผ่านไว้'
+          ? 'เก็บรหัสผ่านไว้โดยยังไม่ล็อก PIN Vault'
+          : 'ไม่ได้เก็บรหัสผ่านแบบเปิดเผยในเครื่อง'
+    },
+    {
+      id: 'rotation',
+      label: 'รอบเปลี่ยนรหัสผ่าน (30 วัน)',
+      passed: rotationFresh,
+      severity: rotationFresh ? 'ok' : 'warn',
+      detail:
+        daysSinceRotation === null
+          ? 'ยังไม่เคยบันทึกรอบเปลี่ยนรหัสผ่าน แนะนำเปลี่ยนทุก 30 วัน'
+          : daysSinceRotation <= ROTATION_MAX_DAYS
+            ? `เปลี่ยนล่าสุดเมื่อ ${daysSinceRotation === 0 ? 'วันนี้' : `${daysSinceRotation} วันที่แล้ว`}`
+            : `ผ่านไปแล้ว ${daysSinceRotation} วัน ควรสุ่มรหัสผ่าน Hotspot ใหม่`
+    },
+    {
+      id: 'ssid_hygiene',
+      label: 'ความเป็นส่วนตัวของชื่อ Wi-Fi (SSID)',
+      passed: ssidClean,
+      severity: ssidClean ? 'ok' : 'warn',
+      detail: ssidClean
+        ? qrConfig.ssid
+          ? `ชื่อ "${qrConfig.ssid}" ไม่เปิดเผยรุ่นเครื่องหรือเบอร์โทร`
+          : 'ยังไม่ได้ตั้งชื่อ SSID ในโปรไฟล์ QR'
+        : `ชื่อ "${qrConfig.ssid}" เปิดเผยรุ่นเครื่อง/ข้อมูลส่วนตัว แนะนำเปลี่ยนชื่อกลางๆ`
     }
   ];
 
   let score = 100;
-  if (!noIntruder) score -= 45;
-  if (!hasEncryptedWifi) score -= 40;
-  else if (!passwordStrong) score -= 20;
-  if (!vaultSafe) score -= 15;
+  if (!noIntruder) score -= 40;
+  if (!hasEncryptedWifi) score -= 35;
+  else if (!passwordStrong) score -= 18;
+  if (!vaultSafe) score -= 12;
+  if (!rotationFresh) score -= 8;
+  if (!ssidClean) score -= 7;
   score = Math.max(0, score);
 
   const status: SecurityAudit['status'] =
     !noIntruder || !hasEncryptedWifi ? 'alert' : score < 85 ? 'warning' : 'safe';
 
-  return { score, status, unknownDevices, checks };
+  return { score, status, unknownDevices, checks, daysSinceRotation };
+}
+
+/**
+ * Lightweight Network Privacy & Public IP inspection using Cloudflare Edge headers (0-byte payload).
+ */
+export async function checkNetworkPrivacy(timeoutMs = 5000): Promise<NetworkPrivacyReport> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`https://speed.cloudflare.com/__down?bytes=0&t=${Date.now()}`, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller.signal
+    });
+    if (!res.ok) {
+      return {
+        checkedAt: Date.now(),
+        publicIp: null,
+        country: null,
+        city: null,
+        asn: null,
+        colo: null,
+        tlsActive: window.location.protocol === 'https:',
+        error: `ตรวจสอบไม่สำเร็จ (HTTP ${res.status})`
+      };
+    }
+    return {
+      checkedAt: Date.now(),
+      publicIp: res.headers.get('cf-meta-ip'),
+      country: res.headers.get('cf-meta-country'),
+      city: res.headers.get('cf-meta-city'),
+      asn: res.headers.get('cf-meta-asn'),
+      colo: res.headers.get('cf-meta-colo'),
+      tlsActive: window.location.protocol === 'https:'
+    };
+  } catch {
+    return {
+      checkedAt: Date.now(),
+      publicIp: null,
+      country: null,
+      city: null,
+      asn: null,
+      colo: null,
+      tlsActive: window.location.protocol === 'https:',
+      error: 'ไม่สามารถตรวจสอบ Public IP ได้ (ออฟไลน์หรือหมดเวลา)'
+    };
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 /* ---------- Web Crypto AES-256-GCM Vault for Wi-Fi QR Credentials ---------- */
