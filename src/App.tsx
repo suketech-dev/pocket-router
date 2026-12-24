@@ -14,6 +14,7 @@ import {
   Gauge,
   Laptop,
   LayoutGrid,
+  Moon,
   Power,
   QrCode,
   Radar,
@@ -24,6 +25,7 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
+  Sun,
   Users
 } from 'lucide-react';
 import { PocketRouter, isLiveOtaOrigin, isNativeAndroid } from './plugins/pocketRouter';
@@ -161,7 +163,7 @@ function SignalBars({ level }: { level: number }) {
       {heights.map((h, idx) => {
         const filled = idx < level;
         const barColor =
-          level >= 3 ? 'bg-[var(--v-green)]' : level === 2 ? 'bg-[#f5a623]' : 'bg-[var(--v-red)]';
+          level >= 3 ? 'bg-[var(--v-green)]' : level === 2 ? 'bg-[var(--v-amber)]' : 'bg-[var(--v-red)]';
         return (
           <span
             key={h}
@@ -174,6 +176,28 @@ function SignalBars({ level }: { level: number }) {
       })}
     </div>
   );
+}
+
+type ThemeMode = 'system' | 'dark' | 'light';
+const THEME_KEY = 'pocket_router_theme_v1';
+
+function loadThemeMode(): ThemeMode {
+  try {
+    const raw = localStorage.getItem(THEME_KEY);
+    return raw === 'dark' || raw === 'light' ? raw : 'system';
+  } catch {
+    return 'system';
+  }
+}
+
+function triggerHaptic(ms = 10): void {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(ms);
+    }
+  } catch {
+    // ignore unsupported vibrate
+  }
 }
 
 export default function App() {
@@ -206,6 +230,7 @@ export default function App() {
   const [qrConfig, setQrConfig] = useState<WifiQrConfig>(loadQrConfig);
   const [notice, setNotice] = useState<string | null>(null);
   const [isBooting, setIsBooting] = useState(true);
+  const [themeMode, setThemeMode] = useState<ThemeMode>(loadThemeMode);
   const [availableUpdate, setAvailableUpdate] = useState<OtaPatchInfo | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [isApplyingUpdate, setIsApplyingUpdate] = useState(false);
@@ -252,6 +277,31 @@ export default function App() {
   useEffect(() => {
     savePrefs({ dataCapMb, alertEnabled });
   }, [dataCapMb, alertEnabled]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (themeMode === 'system') {
+      delete root.dataset.theme;
+    } else {
+      root.dataset.theme = themeMode;
+    }
+    try {
+      localStorage.setItem(THEME_KEY, themeMode);
+    } catch {
+      // ignore
+    }
+  }, [themeMode]);
+
+  const handleCycleTheme = () => {
+    triggerHaptic(8);
+    setThemeMode((prev) => {
+      const next: ThemeMode = prev === 'system' ? 'dark' : prev === 'dark' ? 'light' : 'system';
+      showNotice(
+        next === 'dark' ? 'เปลี่ยนเป็นธีมมืด' : next === 'light' ? 'เปลี่ยนเป็นธีมสว่าง' : 'ใช้ธีมตามระบบ'
+      );
+      return next;
+    });
+  };
 
   const securityAudit = useMemo(
     () =>
@@ -719,15 +769,15 @@ export default function App() {
 
   const probeBadge = useMemo(() => {
     if (probe.status === 'online') {
-      return { text: 'ปกติ', dot: 'bg-[#30d158]', textCls: 'text-[var(--v-green)]' };
+      return { text: 'ปกติ', dot: 'bg-[var(--v-green)]', textCls: 'text-[var(--v-green)]' };
     }
     if (probe.status === 'high_latency') {
-      return { text: 'หน่วงสูง', dot: 'bg-[#f5a623]', textCls: 'text-[var(--v-amber)]' };
+      return { text: 'หน่วงสูง', dot: 'bg-[var(--v-amber)]', textCls: 'text-[var(--v-amber)]' };
     }
     if (probe.status === 'offline') {
-      return { text: 'เน็ตหลุด', dot: 'bg-[#ff6166]', textCls: 'text-[var(--v-red)]' };
+      return { text: 'เน็ตหลุด', dot: 'bg-[var(--v-red)]', textCls: 'text-[var(--v-red)]' };
     }
-    return { text: 'กำลังเช็ก', dot: 'bg-[#3291ff] animate-pulse', textCls: 'text-[var(--v-blue)]' };
+    return { text: 'กำลังเช็ก', dot: 'bg-[var(--v-blue)] animate-pulse', textCls: 'text-[var(--v-blue)]' };
   }, [probe.status]);
 
   const active = snapshot?.keepAliveActive ?? false;
@@ -812,7 +862,7 @@ export default function App() {
             {!isOnline && (
               <div
                 role="alert"
-                className="mt-3 rounded-lg border border-[#f5a623]/40 bg-[#f5a623]/10 px-3 py-2 text-[12px] text-[var(--v-amber)]"
+                className="mt-3 rounded-lg border border-[#f5a623]/40 bg-[var(--v-amber)]/10 px-3 py-2 text-[12px] text-[var(--v-amber)]"
               >
                 อุปกรณ์ออฟไลน์อยู่ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วแตะปุ่มด้านล่าง
               </div>
@@ -863,11 +913,11 @@ export default function App() {
             <div className="mt-0.5 flex items-center gap-1.5 text-[12px] leading-snug text-[var(--v-muted)]">
               <span className="relative flex h-2 w-2 shrink-0">
                 {active && (
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#30d158] opacity-75" />
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--v-green)] opacity-75" />
                 )}
                 <span
                   className={`relative inline-flex h-2 w-2 rounded-full ${
-                    active ? 'bg-[#30d158]' : 'bg-[var(--v-border-strong)]'
+                    active ? 'bg-[var(--v-green)]' : 'bg-[var(--v-border-strong)]'
                   }`}
                 />
               </span>
@@ -899,7 +949,7 @@ export default function App() {
                 <span
                   aria-hidden="true"
                   className={`absolute right-2 top-2 h-2 w-2 rounded-full ring-2 ring-[var(--v-surface)] ${
-                    securityAudit.status === 'alert' ? 'bg-[#ff6166] animate-pulse' : 'bg-[#f5a623]'
+                    securityAudit.status === 'alert' ? 'bg-[var(--v-red)] animate-pulse' : 'bg-[var(--v-amber)]'
                   }`}
                 />
                 <span className="sr-only">มีความเสี่ยงความปลอดภัย</span>
@@ -908,7 +958,22 @@ export default function App() {
           </button>
           <button
             type="button"
-            onClick={() => setQrOpen(true)}
+            onClick={handleCycleTheme}
+            aria-label="สลับธีมมืดและสว่าง"
+            className="geist-btn-secondary flex h-11 w-11 items-center justify-center rounded-xl"
+          >
+            {themeMode === 'light' ? (
+              <Sun className="h-4 w-4" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic(8);
+              setQrOpen(true);
+            }}
             aria-label="แชร์ Wi-Fi QR Code"
             className="geist-btn-secondary flex h-11 w-11 items-center justify-center rounded-xl"
           >
@@ -996,7 +1061,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => void handleRequestPermissions()}
-          className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-[#f5a623]/40 bg-[#f5a623]/10 px-3.5 py-2.5 text-left text-[13px] text-[var(--v-amber)]"
+          className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-[#f5a623]/40 bg-[var(--v-amber)]/10 px-3.5 py-2.5 text-left text-[13px] text-[var(--v-amber)]"
         >
           <ShieldAlert className="h-4 w-4 shrink-0" />
           <span className="flex-1 leading-snug">
@@ -1008,7 +1073,7 @@ export default function App() {
 
       {/* VIEW 1: OVERVIEW (BENTO COCKPIT — ZERO SCROLL) */}
       {activeNav === 'overview' && (
-        <main className="flex flex-col gap-2.5">
+        <main className="geist-view-enter flex flex-col gap-2.5">
           {/* Hero Always-On Tile */}
           <section className="geist-card overflow-hidden rounded-xl p-3.5">
 
@@ -1061,11 +1126,11 @@ export default function App() {
 
               <div className="flex h-[3px] w-full bg-[var(--v-border)]">
                 <div
-                  className="h-full bg-[#30d158] transition-all duration-500"
+                  className="h-full bg-[var(--v-green)] transition-all duration-500"
                   style={{ width: `${totalRate > 0 ? rxPct : 0}%` }}
                 />
                 <div
-                  className="h-full bg-[#3291ff] transition-all duration-500"
+                  className="h-full bg-[var(--v-blue)] transition-all duration-500"
                   style={{ width: `${totalRate > 0 ? 100 - rxPct : 0}%` }}
                 />
               </div>
@@ -1101,7 +1166,7 @@ export default function App() {
               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--v-border)]">
                 <div
                   className={`h-full transition-all ${
-                    capProgressPct >= 90 ? 'bg-[#ff6166]' : capProgressPct >= 70 ? 'bg-[#f5a623]' : 'bg-[#30d158]'
+                    capProgressPct >= 90 ? 'bg-[var(--v-red)]' : capProgressPct >= 70 ? 'bg-[var(--v-amber)]' : 'bg-[var(--v-green)]'
                   }`}
                   style={{ width: `${capProgressPct}%` }}
                 />
@@ -1110,7 +1175,7 @@ export default function App() {
           </section>
 
           {/* 2-Column Bento Telemetry Grid */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2.5">
             {/* Bento Left: Cellular RF Tile */}
             <section className="geist-card flex flex-col justify-between rounded-xl p-3">
               <div className="flex items-center justify-between gap-1">
@@ -1164,7 +1229,7 @@ export default function App() {
                 }}
                 className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border text-[12px] font-medium ${
                   alertEnabled
-                    ? 'border-[#f5a623]/40 bg-[#f5a623]/10 text-[var(--v-amber)]'
+                    ? 'border-[#f5a623]/40 bg-[var(--v-amber)]/10 text-[var(--v-amber)]'
                     : 'border-[var(--v-border)] bg-[var(--v-surface-2)] text-[var(--v-muted)]'
                 }`}
               >
@@ -1200,11 +1265,11 @@ export default function App() {
             {ap24 + ap5 > 0 && (
               <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--v-border)]">
                 <div
-                  className="h-full bg-[#f5a623] transition-all duration-500"
+                  className="h-full bg-[var(--v-amber)] transition-all duration-500"
                   style={{ width: `${Math.round((ap24 / apTotal) * 100)}%` }}
                 />
                 <div
-                  className="h-full bg-[#3291ff] transition-all duration-500"
+                  className="h-full bg-[var(--v-blue)] transition-all duration-500"
                   style={{ width: `${Math.round((ap5 / apTotal) * 100)}%` }}
                 />
               </div>
@@ -1219,6 +1284,46 @@ export default function App() {
             </div>
             <LatencySparkline values={pingHistory} />
           </section>
+
+          {/* Quick Jump Strip */}
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(8);
+                setToolTab('speed');
+                setActiveNav('tools');
+              }}
+              className="geist-btn-secondary flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2 text-[12px] font-medium"
+            >
+              <Gauge className="h-3.5 w-3.5 text-[var(--v-blue)]" />
+              <span>วัดสปีด</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(8);
+                setClientTab('nearby');
+                setActiveNav('clients');
+              }}
+              className="geist-btn-secondary flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2 text-[12px] font-medium"
+            >
+              <Radar className="h-3.5 w-3.5 text-[var(--v-green)]" />
+              <span>สแกน Wi-Fi</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(8);
+                setToolTab('security');
+                setActiveNav('tools');
+              }}
+              className="geist-btn-secondary flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2 text-[12px] font-medium"
+            >
+              <Shield className="h-3.5 w-3.5 text-[var(--v-fg)]" />
+              <span>ปลอดภัย {securityAudit.score}</span>
+            </button>
+          </div>
 
           {/* Compact Footer Info */}
           <div className="flex items-center justify-center gap-2 pt-0.5 text-[12px] text-[var(--v-muted)]">
@@ -1246,7 +1351,7 @@ export default function App() {
 
       {/* VIEW 2: CLIENTS & NEARBY SCANNER */}
       {activeNav === 'clients' && (
-        <main className="flex flex-col gap-3">
+        <main className="geist-view-enter flex flex-col gap-2.5">
           <section className="geist-card rounded-xl p-4">
             <div
               role="tablist"
@@ -1414,7 +1519,7 @@ export default function App() {
 
       {/* VIEW 3: TOOLS (SPEED TEST & SECURITY) */}
       {activeNav === 'tools' && (
-        <main className="flex flex-col gap-3">
+        <main className="geist-view-enter flex flex-col gap-2.5">
           <section className="geist-card rounded-xl p-4">
             <div
               role="tablist"
@@ -1453,7 +1558,7 @@ export default function App() {
                     <span
                       aria-hidden="true"
                       className={`h-1.5 w-1.5 rounded-full ${
-                        securityAudit.status === 'alert' ? 'bg-[#ff6166]' : 'bg-[#f5a623]'
+                        securityAudit.status === 'alert' ? 'bg-[var(--v-red)]' : 'bg-[var(--v-amber)]'
                       }`}
                     />
                     <span className="sr-only">มีความเสี่ยงความปลอดภัย</span>
@@ -1537,7 +1642,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="geist-toast-anchor pointer-events-none fixed left-1/2 z-40 max-w-[92vw] -translate-x-1/2"
+          className="geist-toast-anchor geist-toast-enter pointer-events-none fixed left-1/2 z-40 max-w-[92vw] -translate-x-1/2"
         >
           <div className="rounded-lg border border-[var(--v-border-strong)] bg-[var(--v-accent)] px-4 py-2.5 text-center text-[13px] font-medium text-[var(--v-accent-fg)] shadow-lg">
             {notice}
@@ -1553,7 +1658,7 @@ export default function App() {
         <div className="grid w-full grid-cols-3">
           <button
             type="button"
-            onClick={() => setActiveNav('overview')}
+            onClick={() => { triggerHaptic(8); setActiveNav('overview'); }}
             aria-current={activeNav === 'overview' ? 'page' : undefined}
             className={`relative flex min-h-[50px] flex-col items-center justify-center gap-0.5 text-[12px] font-medium transition ${
               activeNav === 'overview' ? 'text-[var(--v-fg)]' : 'text-[var(--v-muted)]'
@@ -1568,7 +1673,7 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => setActiveNav('clients')}
+            onClick={() => { triggerHaptic(8); setActiveNav('clients'); }}
             aria-current={activeNav === 'clients' ? 'page' : undefined}
             className={`relative flex min-h-[50px] flex-col items-center justify-center gap-0.5 text-[12px] font-medium transition ${
               activeNav === 'clients' ? 'text-[var(--v-fg)]' : 'text-[var(--v-muted)]'
@@ -1583,7 +1688,7 @@ export default function App() {
                 <>
                   <span
                     aria-hidden="true"
-                    className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-[#ff6166] ring-2 ring-[var(--v-bg)]"
+                    className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-[var(--v-red)] ring-2 ring-[var(--v-bg)]"
                   />
                   <span className="sr-only">พบอุปกรณ์แปลกปลอม</span>
                 </>
@@ -1594,7 +1699,7 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => setActiveNav('tools')}
+            onClick={() => { triggerHaptic(8); setActiveNav('tools'); }}
             aria-current={activeNav === 'tools' ? 'page' : undefined}
             className={`relative flex min-h-[50px] flex-col items-center justify-center gap-0.5 text-[12px] font-medium transition ${
               activeNav === 'tools' ? 'text-[var(--v-fg)]' : 'text-[var(--v-muted)]'
@@ -1610,7 +1715,7 @@ export default function App() {
                   <span
                     aria-hidden="true"
                     className={`absolute -right-1.5 -top-1 h-2 w-2 rounded-full ring-2 ring-[var(--v-bg)] ${
-                      securityAudit.status === 'alert' ? 'bg-[#ff6166]' : 'bg-[#f5a623]'
+                      securityAudit.status === 'alert' ? 'bg-[var(--v-red)]' : 'bg-[var(--v-amber)]'
                     }`}
                   />
                   <span className="sr-only">มีการแจ้งเตือนความปลอดภัย</span>
