@@ -32,7 +32,7 @@ import { triggerWatchdogAlert } from './services/alertChime';
 import {
   CURRENT_APP_VERSION,
   applyOtaPatch,
-  checkForOtaPatch,
+  checkForOtaPatchDetailed,
   type OtaPatchInfo
 } from './services/otaUpdater';
 import {
@@ -206,6 +206,9 @@ export default function App() {
   const [availableUpdate, setAvailableUpdate] = useState<OtaPatchInfo | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [isApplyingUpdate, setIsApplyingUpdate] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
   const [cloudCreds, setCloudCreds] = useState<CloudCredentials>(loadCloudCredentials);
   const [serviceHealth, setServiceHealth] = useState<ServiceHealth | null>(null);
   const [lastCloudSyncAt, setLastCloudSyncAt] = useState<number | null>(null);
@@ -220,6 +223,8 @@ export default function App() {
   const inFlightRef = useRef(false);
   const alertEnabledRef = useRef(alertEnabled);
   const noticeTimerRef = useRef<number | null>(null);
+  const applyResetTimerRef = useRef<number | null>(null);
+  const appShellRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     alertEnabledRef.current = alertEnabled;
@@ -238,6 +243,7 @@ export default function App() {
 
   useEffect(() => () => {
     if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    if (applyResetTimerRef.current !== null) window.clearTimeout(applyResetTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -402,23 +408,75 @@ export default function App() {
   const runPatchCheck = useCallback(async (manual = false) => {
     if (manual) setIsCheckingUpdate(true);
     try {
-      const patch = await checkForOtaPatch();
-      if (patch) {
-        setAvailableUpdate(patch);
-        if (manual) showNotice(`พบแพตช์ใหม่ ${patch.version}`);
+      const result = await checkForOtaPatchDetailed();
+      if (result.status === 'update') {
+        setAvailableUpdate(result.patch);
+        if (manual) showNotice(`พบแพตช์ใหม่ ${result.patch.version}`);
+      } else if (result.status === 'up_to_date') {
+        setAvailableUpdate(null);
+        if (manual) showNotice(`เป็นเวอร์ชันล่าสุดแล้ว (${APP_VERSION})`);
       } else if (manual) {
-        showNotice(`เป็นเวอร์ชันล่าสุดแล้ว (${APP_VERSION})`);
+        showNotice(
+          result.reason === 'offline'
+            ? 'อุปกรณ์ออฟไลน์อยู่ ไม่สามารถเช็กอัปเดตได้'
+            : 'เช็กอัปเดตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
+        );
       }
     } finally {
       if (manual) setIsCheckingUpdate(false);
     }
   }, [showNotice]);
 
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      void runPatchCheck(false);
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [runPatchCheck]);
+
+  useEffect(() => {
+    const shell = appShellRef.current as (HTMLDivElement & { inert?: boolean }) | null;
+    if (shell) {
+      shell.inert = Boolean(availableUpdate?.isForced);
+    }
+  }, [availableUpdate?.isForced]);
+
   const handleApplyUpdate = async () => {
     if (isApplyingUpdate) return;
+    if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      setIsOnline(false);
+      showNotice('อุปกรณ์ออฟไลน์อยู่ กรุณาเชื่อมต่ออินเทอร์เน็ตก่อนอัปเดต');
+      return;
+    }
     setIsApplyingUpdate(true);
     showNotice('กำลังอัปเดตแพตช์ใหม่...');
-    await applyOtaPatch();
+    if (applyResetTimerRef.current !== null) {
+      window.clearTimeout(applyResetTimerRef.current);
+    }
+    applyResetTimerRef.current = window.setTimeout(() => {
+      setIsApplyingUpdate(false);
+      applyResetTimerRef.current = null;
+      showNotice('ไม่สามารถรีโหลดแพตช์ได้ กรุณาลองแตะอัปเดตอีกครั้ง');
+    }, 8000);
+    const started = await applyOtaPatch();
+    if (!started) {
+      if (applyResetTimerRef.current !== null) {
+        window.clearTimeout(applyResetTimerRef.current);
+        applyResetTimerRef.current = null;
+      }
+      setIsApplyingUpdate(false);
+      setIsOnline(false);
+      showNotice('อุปกรณ์ออฟไลน์อยู่ กรุณาเชื่อมต่ออินเทอร์เน็ตก่อนอัปเดต');
+    }
   };
 
   useEffect(() => {
@@ -729,7 +787,7 @@ export default function App() {
                 'เวอร์ชันปัจจุบันล้าสมัยแล้ว กรุณาอัปเดตเพื่อใช้งานต่ออย่างปลอดภัย'}
             </p>
 
-            {!navigator.onLine && (
+            {!isOnline && (
               <div
                 role="alert"
                 className="mt-3 rounded-lg border border-[#f5a623]/40 bg-[#f5a623]/10 px-3 py-2 text-[12px] text-[var(--v-amber)]"
@@ -740,17 +798,29 @@ export default function App() {
 
             <button
               type="button"
+              autoFocus
               onClick={() => void handleApplyUpdate()}
-              disabled={isApplyingUpdate}
+              disabled={isApplyingUpdate || !isOnline}
               className="geist-btn-primary mt-5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg px-4 text-[14px] font-semibold disabled:opacity-60"
             >
               <Download className="h-4 w-4" />
-              <span>{isApplyingUpdate ? 'กำลังดาวน์โหลดและอัปเดต...' : 'อัปเดตทันที'}</span>
+              <span>
+                {isApplyingUpdate
+                  ? 'กำลังดาวน์โหลดและอัปเดต...'
+                  : !isOnline
+                    ? 'รอการเชื่อมต่ออินเทอร์เน็ต...'
+                    : 'อัปเดตทันที'}
+              </span>
             </button>
           </div>
         </div>
       )}
 
+      <div
+        ref={appShellRef}
+        aria-hidden={Boolean(availableUpdate?.isForced)}
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      >
       {/* Full-Width Top Bar */}
       <header className="geist-topbar flex w-full shrink-0 items-center justify-between pb-3">
         <div className="flex items-center gap-2.5">
@@ -1536,6 +1606,7 @@ export default function App() {
           setSecurityLogs(appendSecurityLog('info', 'ปลดล็อก Wi-Fi QR Vault'));
         }}
       />
+      </div>
     </div>
   );
 }

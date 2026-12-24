@@ -1,5 +1,5 @@
-export const CURRENT_APP_VERSION = 'v4.2.1';
-export const CURRENT_BUILD_ID = '2026.12.24.3';
+export const CURRENT_APP_VERSION = 'v4.2.2';
+export const CURRENT_BUILD_ID = '2026.12.24.4';
 
 export interface OtaPatchInfo {
   version: string;
@@ -10,6 +10,11 @@ export interface OtaPatchInfo {
   forceReason?: string;
   notes?: string;
 }
+
+export type OtaCheckResult =
+  | { status: 'update'; patch: OtaPatchInfo }
+  | { status: 'up_to_date' }
+  | { status: 'error'; reason: 'offline' | 'http' | 'invalid' | 'network' };
 
 export function parseSemver(ver: string): [number, number, number] {
   const cleaned = ver.trim().replace(/^v/i, '').split('-')[0];
@@ -29,7 +34,11 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
-export async function checkForOtaPatch(timeoutMs = 5000): Promise<OtaPatchInfo | null> {
+export async function checkForOtaPatchDetailed(timeoutMs = 5000): Promise<OtaCheckResult> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { status: 'error', reason: 'offline' };
+  }
+
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -37,39 +46,62 @@ export async function checkForOtaPatch(timeoutMs = 5000): Promise<OtaPatchInfo |
       cache: 'no-store',
       signal: controller.signal
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      return { status: 'error', reason: 'http' };
+    }
     const data = (await res.json()) as Partial<OtaPatchInfo>;
     if (typeof data.version !== 'string' || typeof data.build !== 'string') {
-      return null;
+      return { status: 'error', reason: 'invalid' };
     }
 
+    const remoteVersion = data.version.trim();
+    const remoteBuild = data.build.trim();
+    const verCmp = compareSemver(remoteVersion, CURRENT_APP_VERSION);
     const isNewer =
-      data.version !== CURRENT_APP_VERSION || data.build !== CURRENT_BUILD_ID;
-    if (!isNewer) return null;
+      verCmp > 0 || (verCmp === 0 && remoteBuild !== CURRENT_BUILD_ID);
 
+    if (!isNewer) {
+      return { status: 'up_to_date' };
+    }
+
+    const minVersion =
+      typeof data.minVersion === 'string' && data.minVersion.trim().length > 0
+        ? data.minVersion.trim()
+        : undefined;
     const belowMin =
-      typeof data.minVersion === 'string' &&
-      compareSemver(CURRENT_APP_VERSION, data.minVersion) < 0;
+      minVersion !== undefined && compareSemver(CURRENT_APP_VERSION, minVersion) < 0;
     const forceFlag = Boolean(data.forceUpdate);
     const isForced = forceFlag || belowMin;
 
     return {
-      version: data.version,
-      build: data.build,
-      minVersion: typeof data.minVersion === 'string' ? data.minVersion : undefined,
-      forceUpdate: forceFlag,
-      isForced,
-      forceReason: typeof data.forceReason === 'string' ? data.forceReason : undefined,
-      notes: typeof data.notes === 'string' ? data.notes : undefined
+      status: 'update',
+      patch: {
+        version: remoteVersion,
+        build: remoteBuild,
+        minVersion,
+        forceUpdate: forceFlag,
+        isForced,
+        forceReason: typeof data.forceReason === 'string' ? data.forceReason : undefined,
+        notes: typeof data.notes === 'string' ? data.notes : undefined
+      }
     };
   } catch {
-    return null;
+    return { status: 'error', reason: 'network' };
   } finally {
     window.clearTimeout(timer);
   }
 }
 
-export async function applyOtaPatch(): Promise<void> {
+export async function checkForOtaPatch(timeoutMs = 5000): Promise<OtaPatchInfo | null> {
+  const result = await checkForOtaPatchDetailed(timeoutMs);
+  return result.status === 'update' ? result.patch : null;
+}
+
+export async function applyOtaPatch(): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return false;
+  }
+
   try {
     if ('caches' in window) {
       const keys = await window.caches.keys();
@@ -78,11 +110,23 @@ export async function applyOtaPatch(): Promise<void> {
   } catch {
     // ignore cache clear errors on restricted WebViews
   }
+
+  try {
+    if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+  } catch {
+    // ignore service worker unregister errors
+  }
+
   try {
     const url = new URL(window.location.href);
     url.searchParams.set('_ota', String(Date.now()));
     window.location.replace(url.toString());
+    return true;
   } catch {
     window.location.reload();
+    return true;
   }
 }

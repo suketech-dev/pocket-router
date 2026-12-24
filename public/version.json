@@ -1,8 +1,8 @@
 {
-  "version": "v4.2.1",
-  "build": "2026.12.24.3",
+  "version": "v4.2.2",
+  "build": "2026.12.24.4",
   "minVersion": "v4.2.0",
   "forceUpdate": false,
-  "forceReason": "อัปเดตหน้าสแกน Wi-Fi รอบข้าง (นำสแกน Bluetooth ออก)",
-  "notes": "นำสแกน Bluetooth ออก เหลือเฉพาะสแกน Wi-Fi รอบข้างพร้อมตัวกรอง 2.4 GHz / 5 GHz"
+  "forceReason": "ปรับปรุงระบบ Force Update ป้องกันการรีโหลดวนซ้ำและรองรับสถานะออฟไลน์",
+  "notes": "ปรับปรุงระบบ Force Update (Semver guard, เช็กออฟไลน์แบบ real-time, ล้าง SW, A11y focus trap)"
 }
