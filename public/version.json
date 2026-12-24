@@ -1,8 +1,8 @@
 {
-  "version": "v4.5.1",
-  "build": "2026.12.24.9",
-  "minVersion": "v4.5.1",
+  "version": "v4.6.0",
+  "build": "2026.12.24.10",
+  "minVersion": "v4.6.0",
   "forceUpdate": true,
-  "forceReason": "แก้ผลตรวจ Design Audit ครบ 100% (ปุ่ม 44px ครบทุกจุด, ใช้ Design Token 100%, อัปขนาดตัวอักษรขั้นต่ำ 11px)",
-  "notes": "Design Audit Fix v4.5.1: แก้ปุ่ม 40px ใน WifiQrModal เป็น 44px, แทนสี hex 19 จุดด้วย CSS variables, อัปตัวอักษร 10px เป็น 11px และปรับ Top Bar รองรับจอแคบ 360px"
+  "forceReason": "อัปเกรดเลย์เอาต์สไตล์ iOS HIG (Inset Grouped, Segmented Controls, Large Title, Bottom Sheet)",
+  "notes": "iOS HIG Layout v4.6.0: พื้นผิว Inset Grouped 16px, ปุ่มสลับแบบ iOS Segmented Control, หัวข้อ Large Title ทุกหน้า, แถบบาร์กระจกฝ้า saturate(180%) และ Wi-Fi QR Bottom Sheet พร้อมแถบจับ"
 }

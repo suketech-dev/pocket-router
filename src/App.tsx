@@ -862,7 +862,7 @@ export default function App() {
             {!isOnline && (
               <div
                 role="alert"
-                className="mt-3 rounded-lg border border-[#f5a623]/40 bg-[var(--v-amber)]/10 px-3 py-2 text-[12px] text-[var(--v-amber)]"
+                className="mt-3 rounded-lg border border-[var(--v-amber)]/40 bg-[var(--v-amber)]/10 px-3 py-2 text-[12px] text-[var(--v-amber)]"
               >
                 อุปกรณ์ออฟไลน์อยู่ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วแตะปุ่มด้านล่าง
               </div>
@@ -1061,7 +1061,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => void handleRequestPermissions()}
-          className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-[#f5a623]/40 bg-[var(--v-amber)]/10 px-3.5 py-2.5 text-left text-[13px] text-[var(--v-amber)]"
+          className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-[var(--v-amber)]/40 bg-[var(--v-amber)]/10 px-3.5 py-2.5 text-left text-[13px] text-[var(--v-amber)]"
         >
           <ShieldAlert className="h-4 w-4 shrink-0" />
           <span className="flex-1 leading-snug">
@@ -1071,11 +1071,18 @@ export default function App() {
         </button>
       )}
 
-      {/* VIEW 1: OVERVIEW (BENTO COCKPIT — ZERO SCROLL) */}
+      {/* VIEW 1: OVERVIEW (iOS INSET GROUPED COCKPIT) */}
       {activeNav === 'overview' && (
-        <main className="geist-view-enter flex flex-col gap-2.5">
+        <main className="geist-view-enter flex flex-col gap-3">
+          <div className="flex items-baseline justify-between px-1 pt-0.5">
+            <h2 className="text-[22px] font-bold tracking-[-0.025em] text-[var(--v-fg)]">ภาพรวม</h2>
+            <span className="font-mono text-[12px] text-[var(--v-muted)]">
+              {snapshot?.networkType ?? 'กำลังเชื่อมต่อ'}
+            </span>
+          </div>
+
           {/* Hero Always-On Tile */}
-          <section className="geist-card overflow-hidden rounded-xl p-3.5">
+          <section className="geist-card overflow-hidden rounded-2xl p-4">
 
             <div className="mb-2 flex items-center justify-between gap-2">
               <div>
@@ -1229,7 +1236,7 @@ export default function App() {
                 }}
                 className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border text-[12px] font-medium ${
                   alertEnabled
-                    ? 'border-[#f5a623]/40 bg-[var(--v-amber)]/10 text-[var(--v-amber)]'
+                    ? 'border-[var(--v-amber)]/40 bg-[var(--v-amber)]/10 text-[var(--v-amber)]'
                     : 'border-[var(--v-border)] bg-[var(--v-surface-2)] text-[var(--v-muted)]'
                 }`}
               >
@@ -1286,6 +1293,7 @@ export default function App() {
           </section>
 
           {/* Quick Jump Strip */}
+          <div className="ios-section-label">ทางลัดด่วน</div>
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
@@ -1349,44 +1357,50 @@ export default function App() {
         </main>
       )}
 
-      {/* VIEW 2: CLIENTS & NEARBY SCANNER */}
+      {/* VIEW 2: CLIENTS & NEARBY SCANNER (iOS INSET GROUPED + SEGMENTED) */}
       {activeNav === 'clients' && (
-        <main className="geist-view-enter flex flex-col gap-2.5">
-          <section className="geist-card rounded-xl p-4">
-            <div
-              role="tablist"
-              aria-label="มุมมองอุปกรณ์"
-              className="mb-3.5 grid w-full grid-cols-2 border-b border-[var(--v-border)] text-[13px]"
+        <main className="geist-view-enter flex flex-col gap-3">
+          <div className="flex items-baseline justify-between px-1 pt-0.5">
+            <h2 className="text-[22px] font-bold tracking-[-0.025em] text-[var(--v-fg)]">อุปกรณ์</h2>
+            <span className="font-mono text-[12px] text-[var(--v-muted)]">
+              {clientTab === 'hotspot' ? 'ในวง Hotspot' : 'Wi-Fi รอบข้าง'}
+            </span>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="มุมมองอุปกรณ์"
+            className="ios-segmented grid-cols-2 text-[13px]"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={clientTab === 'hotspot'}
+              onClick={() => {
+                triggerHaptic(8);
+                setClientTab('hotspot');
+              }}
+              className="ios-segmented-item flex min-h-[44px] items-center justify-center gap-1.5 font-medium"
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={clientTab === 'hotspot'}
-                onClick={() => setClientTab('hotspot')}
-                className={`flex min-h-[44px] items-center justify-center gap-1.5 border-b-2 font-medium transition ${
-                  clientTab === 'hotspot'
-                    ? 'border-[var(--v-fg)] font-semibold text-[var(--v-fg)]'
-                    : 'border-transparent text-[var(--v-muted)]'
-                }`}
-              >
-                <Users className="h-4 w-4" />
-                <span>ในวง Hotspot</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={clientTab === 'nearby'}
-                onClick={() => setClientTab('nearby')}
-                className={`flex min-h-[44px] items-center justify-center gap-1.5 border-b-2 font-medium transition ${
-                  clientTab === 'nearby'
-                    ? 'border-[var(--v-fg)] font-semibold text-[var(--v-fg)]'
-                    : 'border-transparent text-[var(--v-muted)]'
-                }`}
-              >
-                <Radar className="h-4 w-4" />
-                <span>สแกนรอบข้าง</span>
-              </button>
-            </div>
+              <Users className="h-4 w-4" />
+              <span>ในวง Hotspot</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={clientTab === 'nearby'}
+              onClick={() => {
+                triggerHaptic(8);
+                setClientTab('nearby');
+              }}
+              className="ios-segmented-item flex min-h-[44px] items-center justify-center gap-1.5 font-medium"
+            >
+              <Radar className="h-4 w-4" />
+              <span>สแกนรอบข้าง</span>
+            </button>
+          </div>
+
+          <section className="geist-card rounded-2xl p-4">
 
             {clientTab === 'nearby' ? (
               <NearbyScannerPanel
@@ -1517,69 +1531,74 @@ export default function App() {
         </main>
       )}
 
-      {/* VIEW 3: TOOLS (SPEED TEST & SECURITY) */}
+      {/* VIEW 3: TOOLS (iOS INSET GROUPED + SEGMENTED) */}
       {activeNav === 'tools' && (
-        <main className="geist-view-enter flex flex-col gap-2.5">
-          <section className="geist-card rounded-xl p-4">
-            <div
-              role="tablist"
-              aria-label="เครื่องมือคลาวด์ วิเคราะห์ และป้องกัน"
-              className="mb-3.5 grid w-full grid-cols-3 border-b border-[var(--v-border)] text-[12px]"
+        <main className="geist-view-enter flex flex-col gap-3">
+          <div className="flex items-baseline justify-between px-1 pt-0.5">
+            <h2 className="text-[22px] font-bold tracking-[-0.025em] text-[var(--v-fg)]">เครื่องมือ</h2>
+            <span className="font-mono text-[12px] text-[var(--v-muted)]">
+              {toolTab === 'cloud' ? 'คลาวด์ซิงก์' : toolTab === 'security' ? `คะแนน ${securityAudit.score}/100` : 'Cloudflare Edge'}
+            </span>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="เครื่องมือคลาวด์ วิเคราะห์ และป้องกัน"
+            className="ios-segmented grid-cols-3 text-[12px]"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={toolTab === 'cloud'}
+              onClick={() => {
+                triggerHaptic(8);
+                setToolTab('cloud');
+              }}
+              className="ios-segmented-item flex min-h-[44px] items-center justify-center gap-1 font-medium"
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={toolTab === 'cloud'}
-                onClick={() => setToolTab('cloud')}
-                className={`flex min-h-[44px] items-center justify-center gap-1 border-b-2 font-medium transition ${
-                  toolTab === 'cloud'
-                    ? 'border-[var(--v-fg)] font-semibold text-[var(--v-fg)]'
-                    : 'border-transparent text-[var(--v-muted)]'
-                }`}
-              >
-                <Cloud className="h-3.5 w-3.5" />
-                <span>คลาวด์</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={toolTab === 'security'}
-                onClick={() => setToolTab('security')}
-                className={`relative flex min-h-[44px] items-center justify-center gap-1 border-b-2 font-medium transition ${
-                  toolTab === 'security'
-                    ? 'border-[var(--v-fg)] font-semibold text-[var(--v-fg)]'
-                    : 'border-transparent text-[var(--v-muted)]'
-                }`}
-              >
-                <Shield className="h-3.5 w-3.5" />
-                <span>ปลอดภัย</span>
-                {securityAudit.status !== 'safe' && (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        securityAudit.status === 'alert' ? 'bg-[var(--v-red)]' : 'bg-[var(--v-amber)]'
-                      }`}
-                    />
-                    <span className="sr-only">มีความเสี่ยงความปลอดภัย</span>
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={toolTab === 'speed'}
-                onClick={() => setToolTab('speed')}
-                className={`flex min-h-[44px] items-center justify-center gap-1 border-b-2 font-medium transition ${
-                  toolTab === 'speed'
-                    ? 'border-[var(--v-fg)] font-semibold text-[var(--v-fg)]'
-                    : 'border-transparent text-[var(--v-muted)]'
-                }`}
-              >
-                <Gauge className="h-3.5 w-3.5" />
-                <span>วัดสปีด</span>
-              </button>
-            </div>
+              <Cloud className="h-3.5 w-3.5" />
+              <span>คลาวด์</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={toolTab === 'security'}
+              onClick={() => {
+                triggerHaptic(8);
+                setToolTab('security');
+              }}
+              className="ios-segmented-item relative flex min-h-[44px] items-center justify-center gap-1 font-medium"
+            >
+              <Shield className="h-3.5 w-3.5" />
+              <span>ปลอดภัย</span>
+              {securityAudit.status !== 'safe' && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      securityAudit.status === 'alert' ? 'bg-[var(--v-red)]' : 'bg-[var(--v-amber)]'
+                    }`}
+                  />
+                  <span className="sr-only">มีความเสี่ยงความปลอดภัย</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={toolTab === 'speed'}
+              onClick={() => {
+                triggerHaptic(8);
+                setToolTab('speed');
+              }}
+              className="ios-segmented-item flex min-h-[44px] items-center justify-center gap-1 font-medium"
+            >
+              <Gauge className="h-3.5 w-3.5" />
+              <span>วัดสปีด</span>
+            </button>
+          </div>
+
+          <section className="geist-card rounded-2xl p-4">
 
             {toolTab === 'cloud' ? (
               <CloudServicePanel

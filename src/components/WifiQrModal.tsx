@@ -186,15 +186,16 @@ export function WifiQrModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label="Wi-Fi QR Vault"
-        className="geist-card w-full max-w-sm rounded-xl p-4 shadow-2xl"
+        className="geist-card ios-sheet-enter w-full max-w-sm rounded-t-[24px] rounded-b-none px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-2.5 shadow-2xl sm:rounded-2xl sm:p-4"
       >
+        <div className="mx-auto mb-3 h-1.5 w-9 rounded-full bg-[var(--v-border-strong)] sm:hidden" aria-hidden="true" />
         <div className="mb-3 flex items-center justify-between border-b border-[var(--v-border)] pb-2.5">
           <div className="flex items-center gap-2 text-[14px] font-semibold tracking-tight">
             <QrCode className="h-4 w-4 text-[var(--v-fg)]" />

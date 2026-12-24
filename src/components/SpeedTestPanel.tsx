@@ -73,9 +73,9 @@ function readinessDot(level: 'ready' | 'fair' | 'poor'): string {
 }
 
 function gradeBadgeClass(tone: 'green' | 'blue' | 'amber' | 'red'): string {
-  if (tone === 'green') return 'border-[#30d158]/35 bg-[var(--v-green)]/10 text-[var(--v-green)]';
+  if (tone === 'green') return 'border-[var(--v-green)]/35 bg-[var(--v-green)]/10 text-[var(--v-green)]';
   if (tone === 'blue') return 'border-[var(--v-blue)]/35 bg-[var(--v-blue)]/10 text-[var(--v-blue)]';
-  if (tone === 'amber') return 'border-[#f5a623]/35 bg-[var(--v-amber)]/10 text-[var(--v-amber)]';
+  if (tone === 'amber') return 'border-[var(--v-amber)]/35 bg-[var(--v-amber)]/10 text-[var(--v-amber)]';
   return 'border-[var(--v-red)]/35 bg-[var(--v-red)]/10 text-[var(--v-red)]';
 }
 
@@ -294,7 +294,7 @@ export function SpeedTestPanel({ networkLabel }: SpeedTestPanelProps) {
       {latest?.error && !running && (
         <div
           role="alert"
-          className="rounded-lg border border-[#f5a623]/40 bg-[var(--v-amber)]/10 px-3 py-2 text-[12px] text-[var(--v-amber)]"
+          className="rounded-lg border border-[var(--v-amber)]/40 bg-[var(--v-amber)]/10 px-3 py-2 text-[12px] text-[var(--v-amber)]"
         >
           {latest.error}
         </div>
