@@ -1,8 +1,8 @@
 {
-  "version": "v4.6.0",
-  "build": "2026.12.24.10",
-  "minVersion": "v4.6.0",
+  "version": "v4.6.1",
+  "build": "2026.12.24.11",
+  "minVersion": "v4.6.1",
   "forceUpdate": true,
-  "forceReason": "อัปเกรดเลย์เอาต์สไตล์ iOS HIG (Inset Grouped, Segmented Controls, Large Title, Bottom Sheet)",
-  "notes": "iOS HIG Layout v4.6.0: พื้นผิว Inset Grouped 16px, ปุ่มสลับแบบ iOS Segmented Control, หัวข้อ Large Title ทุกหน้า, แถบบาร์กระจกฝ้า saturate(180%) และ Wi-Fi QR Bottom Sheet พร้อมแถบจับ"
+  "forceReason": "แก้แถบหัวชื่อ Pocket Router ตัดขึ้น 2 บรรทัดและชนเลขเวอร์ชัน พร้อมปรับระยะหน้าภาพรวม",
+  "notes": "Hotfix v4.6.1: เหลือปุ่มแถบหัว 3 ปุ่มตามหลัก iOS HIG, ย้ายเลขเวอร์ชันลงบรรทัดสถานะ, ล็อกชื่อแอปบรรทัดเดียวไม่ชนปุ่ม และกระชับระยะหน้าภาพรวม"
 }

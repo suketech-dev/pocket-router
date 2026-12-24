@@ -24,7 +24,6 @@ import {
   Search,
   Shield,
   ShieldAlert,
-  ShieldCheck,
   Sun,
   Users
 } from 'lucide-react';
@@ -893,24 +892,19 @@ export default function App() {
         aria-hidden={Boolean(availableUpdate?.isForced)}
         className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
-      {/* Full-Width Top Bar */}
-      <header className="geist-topbar flex w-full shrink-0 items-center justify-between pb-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--v-fg)]">
+      {/* Full-Width iOS Translucent Top Bar (max 3 trailing actions, zero title wrap) */}
+      <header className="geist-topbar flex w-full shrink-0 items-center justify-between gap-2 pb-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--v-fg)]">
             <svg viewBox="0 0 24 24" className="h-4 w-4 fill-[var(--v-bg)]" aria-hidden="true">
               <path d="M12 3L22 20H2L12 3Z" />
             </svg>
           </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-[18px] font-semibold leading-snug tracking-[-0.02em] text-[var(--v-fg)]">
-                Pocket Router
-              </h1>
-              <span className="font-mono text-[11px] text-[var(--v-muted)]">
-                {APP_VERSION}
-              </span>
-            </div>
-            <div className="mt-0.5 flex items-center gap-1.5 text-[12px] leading-snug text-[var(--v-muted)]">
+          <div className="min-w-0">
+            <h1 className="truncate whitespace-nowrap text-[16px] font-semibold leading-tight tracking-[-0.02em] text-[var(--v-fg)]">
+              Pocket Router
+            </h1>
+            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-tight text-[var(--v-muted)]">
               <span className="relative flex h-2 w-2 shrink-0">
                 {active && (
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--v-green)] opacity-75" />
@@ -921,41 +915,15 @@ export default function App() {
                   }`}
                 />
               </span>
-              <span>{otaActive ? 'ออนไลน์ · Instant OTA' : isNativeAndroid() ? 'เวอร์ชันในเครื่อง' : 'พรีวิวเว็บ'}</span>
+              <span className="truncate whitespace-nowrap">
+                {otaActive ? 'OTA' : isNativeAndroid() ? 'ในเครื่อง' : 'พรีวิว'} ·{' '}
+                <span className="font-mono">{APP_VERSION}</span>
+              </span>
             </div>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={handleOpenSecurityView}
-            aria-label="สถานะความปลอดภัย"
-            className={`geist-btn-secondary relative flex h-11 w-11 items-center justify-center rounded-xl ${
-              securityAudit.status === 'alert'
-                ? 'text-[var(--v-red)]'
-                : securityAudit.status === 'warning'
-                  ? 'text-[var(--v-amber)]'
-                  : 'text-[var(--v-green)]'
-            }`}
-          >
-            {securityAudit.status === 'safe' ? (
-              <ShieldCheck className="h-4 w-4" />
-            ) : (
-              <ShieldAlert className="h-4 w-4" />
-            )}
-            {securityAudit.status !== 'safe' && (
-              <>
-                <span
-                  aria-hidden="true"
-                  className={`absolute right-2 top-2 h-2 w-2 rounded-full ring-2 ring-[var(--v-surface)] ${
-                    securityAudit.status === 'alert' ? 'bg-[var(--v-red)] animate-pulse' : 'bg-[var(--v-amber)]'
-                  }`}
-                />
-                <span className="sr-only">มีความเสี่ยงความปลอดภัย</span>
-              </>
-            )}
-          </button>
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={handleCycleTheme}
@@ -1073,16 +1041,16 @@ export default function App() {
 
       {/* VIEW 1: OVERVIEW (iOS INSET GROUPED COCKPIT) */}
       {activeNav === 'overview' && (
-        <main className="geist-view-enter flex flex-col gap-3">
-          <div className="flex items-baseline justify-between px-1 pt-0.5">
-            <h2 className="text-[22px] font-bold tracking-[-0.025em] text-[var(--v-fg)]">ภาพรวม</h2>
+        <main className="geist-view-enter flex flex-col gap-2.5">
+          <div className="flex items-baseline justify-between px-1">
+            <h2 className="text-[20px] font-bold leading-tight tracking-[-0.025em] text-[var(--v-fg)]">ภาพรวม</h2>
             <span className="font-mono text-[12px] text-[var(--v-muted)]">
               {snapshot?.networkType ?? 'กำลังเชื่อมต่อ'}
             </span>
           </div>
 
           {/* Hero Always-On Tile */}
-          <section className="geist-card overflow-hidden rounded-2xl p-4">
+          <section className="geist-card overflow-hidden rounded-2xl p-3.5">
 
             <div className="mb-2 flex items-center justify-between gap-2">
               <div>
