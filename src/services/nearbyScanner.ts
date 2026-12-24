@@ -5,23 +5,14 @@ const NEARBY_HISTORY_KEY = 'pocket_router_nearby_devices_v1';
 const NEARBY_KNOWN_KEY = 'pocket_router_nearby_known_v1';
 const MAX_NEARBY_ITEMS = 40;
 
-interface WebBluetoothDeviceLike {
-  id: string;
-  name?: string;
-}
-
-interface WebBluetoothLike {
-  requestDevice(options: { acceptAllDevices: boolean }): Promise<WebBluetoothDeviceLike>;
-}
-
-function getWebBluetooth(): WebBluetoothLike | null {
-  if (typeof navigator === 'undefined') return null;
-  const nav = navigator as Navigator & { bluetooth?: WebBluetoothLike };
-  return nav.bluetooth ?? null;
-}
-
-export function isWebBluetoothSupported(): boolean {
-  return getWebBluetooth() !== null;
+function isWifiNearbyDevice(item: unknown): item is NearbyDevice {
+  if (!item || typeof item !== 'object') return false;
+  const d = item as Partial<NearbyDevice>;
+  return (
+    typeof d.id === 'string' &&
+    typeof d.name === 'string' &&
+    (d.kind === 'wifi_24' || d.kind === 'wifi_5')
+  );
 }
 
 export function loadNearbyDevices(): NearbyDevice[] {
@@ -29,7 +20,9 @@ export function loadNearbyDevices(): NearbyDevice[] {
     const raw = localStorage.getItem(NEARBY_HISTORY_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as NearbyDevice[]).slice(0, MAX_NEARBY_ITEMS) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter(isWifiNearbyDevice).slice(0, MAX_NEARBY_ITEMS)
+      : [];
   } catch {
     return [];
   }
@@ -67,44 +60,8 @@ export function mergeNearbyDevices(existing: NearbyDevice[], incoming: NearbyDev
   for (const item of existing) map.set(item.id, item);
   for (const item of incoming) map.set(item.id, item);
   return Array.from(map.values())
-    .sort((a, b) => b.seenAt - a.seenAt)
+    .sort((a, b) => (b.rssiDbm ?? -120) - (a.rssiDbm ?? -120))
     .slice(0, MAX_NEARBY_ITEMS);
-}
-
-export async function scanBluetoothNearby(): Promise<{
-  device?: NearbyDevice;
-  cancelled?: boolean;
-  error?: string;
-}> {
-  const bt = getWebBluetooth();
-  if (!bt) {
-    return {
-      error: 'เบราว์เซอร์หรือ WebView นี้ยังไม่รองรับ Web Bluetooth (ใช้สแกนบน Chrome Android ได้)'
-    };
-  }
-  try {
-    const picked = await bt.requestDevice({ acceptAllDevices: true });
-    const cleanId = picked.id || `ble-${Date.now()}`;
-    return {
-      device: {
-        id: `ble:${cleanId}`,
-        name: picked.name?.trim() || 'อุปกรณ์ Bluetooth ไม่ระบุชื่อ',
-        kind: 'bluetooth',
-        rssiDbm: null,
-        detail: `BLE · ID ${cleanId.slice(0, 12)}`,
-        seenAt: Date.now(),
-        source: 'web_bluetooth'
-      }
-    };
-  } catch (err) {
-    const name = err instanceof Error ? err.name : '';
-    if (name === 'NotFoundError' || name === 'AbortError') {
-      return { cancelled: true };
-    }
-    return {
-      error: 'เปิดสแกน Bluetooth ไม่สำเร็จ กรุณาตรวจสอบว่าเปิด Bluetooth และสิทธิ์ตำแหน่งแล้ว'
-    };
-  }
 }
 
 export async function scanWifiNearby(): Promise<{
@@ -121,17 +78,22 @@ export async function scanWifiNearby(): Promise<{
   }
   try {
     const res = await PocketRouter.scanNearbyEnvironment();
+    const list = Array.isArray(res.devices) ? res.devices.filter(isWifiNearbyDevice) : [];
     return {
-      devices: Array.isArray(res.devices) ? res.devices : [],
+      devices: list,
       supported: true,
       note: res.note
     };
-  } catch {
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err ?? '');
+    const isUnimplemented = /unimplemented|not implemented/i.test(msg);
     return {
       devices: [],
       supported: !isNativeAndroid(),
       note: isNativeAndroid()
-        ? 'APK ปัจจุบันอ่านได้เฉพาะจำนวนจุด Wi-Fi 2.4G/5G รอบข้าง (หากต้องการรายชื่อ SSID ต้องเพิ่มเมธอดใน APK)'
+        ? isUnimplemented
+          ? 'APK ที่ติดตั้งยังไม่รองรับรายชื่อ SSID (ติดตั้ง APK ตัวใหม่จาก GitHub Actions 1 ครั้ง)'
+          : `สแกน Wi-Fi ไม่สำเร็จ: ${msg || 'เกิดข้อผิดพลาดฝั่ง Android'}`
         : 'สแกน Wi-Fi รอบข้างไม่สำเร็จ'
     };
   }

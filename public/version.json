@@ -1,8 +1,8 @@
 {
-  "version": "v4.2.0",
-  "build": "2026.12.24.2",
+  "version": "v4.2.1",
+  "build": "2026.12.24.3",
   "minVersion": "v4.2.0",
   "forceUpdate": false,
-  "forceReason": "อัปเดตระบบบังคับอัปเดตและความปลอดภัยล่าสุด",
-  "notes": "เพิ่มระบบ Force Update (บังคับอัปเดตตาม minVersion หรือ forceUpdate ใน version.json)"
+  "forceReason": "อัปเดตหน้าสแกน Wi-Fi รอบข้าง (นำสแกน Bluetooth ออก)",
+  "notes": "นำสแกน Bluetooth ออก เหลือเฉพาะสแกน Wi-Fi รอบข้างพร้อมตัวกรอง 2.4 GHz / 5 GHz"
 }

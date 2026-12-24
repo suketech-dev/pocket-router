@@ -1,5 +1,5 @@
-export const CURRENT_APP_VERSION = 'v4.2.0';
-export const CURRENT_BUILD_ID = '2026.12.24.2';
+export const CURRENT_APP_VERSION = 'v4.2.1';
+export const CURRENT_BUILD_ID = '2026.12.24.3';
 
 export interface OtaPatchInfo {
   version: string;
