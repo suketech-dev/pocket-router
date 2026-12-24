@@ -1,5 +1,8 @@
 {
-  "version": "v4.1.0",
-  "build": "2026.12.24.1",
-  "notes": "เพิ่มระบบสแกนอุปกรณ์รอบข้าง (Bluetooth BLE + Wi-Fi 2.4G/5G Environment) ในแท็บอุปกรณ์"
+  "version": "v4.2.0",
+  "build": "2026.12.24.2",
+  "minVersion": "v4.2.0",
+  "forceUpdate": false,
+  "forceReason": "อัปเดตระบบบังคับอัปเดตและความปลอดภัยล่าสุด",
+  "notes": "เพิ่มระบบ Force Update (บังคับอัปเดตตาม minVersion หรือ forceUpdate ใน version.json)"
 }

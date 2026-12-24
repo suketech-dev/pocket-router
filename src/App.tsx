@@ -696,6 +696,61 @@ export default function App() {
         <div className="mt-3 text-[12px] text-[var(--v-muted)]">กำลังเชื่อมต่อระบบเราเตอร์...</div>
       </div>
 
+
+      {/* Full-Screen Force Update Blocking Overlay (non-dismissible when isForced === true) */}
+      {availableUpdate?.isForced && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="force-update-title"
+          className="fixed inset-0 z-50 flex h-[100dvh] w-full flex-col items-center justify-center bg-[var(--v-bg)] px-6 text-center"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-[var(--v-border-strong)] bg-[var(--v-surface)] p-6">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--v-fg)] text-[var(--v-bg)]">
+              <Download className="h-5 w-5" />
+            </div>
+
+            <h2
+              id="force-update-title"
+              className="mt-4 text-[18px] font-semibold tracking-[-0.02em] text-[var(--v-fg)]"
+            >
+              จำเป็นต้องอัปเดตเวอร์ชันใหม่
+            </h2>
+
+            <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-1 font-mono text-[12px] text-[var(--v-muted)]">
+              <span>{APP_VERSION}</span>
+              <span>→</span>
+              <span className="font-semibold text-[var(--v-fg)]">{availableUpdate.version}</span>
+            </div>
+
+            <p className="mt-3 text-[13px] leading-relaxed text-[var(--v-muted)]">
+              {availableUpdate.forceReason ??
+                availableUpdate.notes ??
+                'เวอร์ชันปัจจุบันล้าสมัยแล้ว กรุณาอัปเดตเพื่อใช้งานต่ออย่างปลอดภัย'}
+            </p>
+
+            {!navigator.onLine && (
+              <div
+                role="alert"
+                className="mt-3 rounded-lg border border-[#f5a623]/40 bg-[#f5a623]/10 px-3 py-2 text-[12px] text-[var(--v-amber)]"
+              >
+                อุปกรณ์ออฟไลน์อยู่ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วแตะปุ่มด้านล่าง
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void handleApplyUpdate()}
+              disabled={isApplyingUpdate}
+              className="geist-btn-primary mt-5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg px-4 text-[14px] font-semibold disabled:opacity-60"
+            >
+              <Download className="h-4 w-4" />
+              <span>{isApplyingUpdate ? 'กำลังดาวน์โหลดและอัปเดต...' : 'อัปเดตทันที'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Full-Width Top Bar */}
       <header className="geist-topbar flex w-full shrink-0 items-center justify-between pb-3">
         <div className="flex items-center gap-2.5">
@@ -782,7 +837,7 @@ export default function App() {
       {/* Full-Screen Scrollable Content Area */}
       <div className="geist-scroll-body flex w-full flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain py-2.5">
         {/* OTA Patch Update Banner */}
-        {availableUpdate && (
+        {availableUpdate && !availableUpdate.isForced && (
           <div
             role="region"
             aria-label="แจ้งเตือนอัปเดตแพตช์"
