@@ -1,8 +1,8 @@
 {
-  "version": "v4.2.2",
-  "build": "2026.12.24.4",
+  "version": "v4.3.0",
+  "build": "2026.12.24.5",
   "minVersion": "v4.2.0",
   "forceUpdate": false,
-  "forceReason": "ปรับปรุงระบบ Force Update ป้องกันการรีโหลดวนซ้ำและรองรับสถานะออฟไลน์",
-  "notes": "ปรับปรุงระบบ Force Update (Semver guard, เช็กออฟไลน์แบบ real-time, ล้าง SW, A11y focus trap)"
+  "forceReason": "อัปเกรดระบบวัดสปีด (Pro Speed Test: อัปโหลด, เลือกขนาด 2/10/25 MB, กราฟเรียลไทม์)",
+  "notes": "อัปเกรดวัดสปีด v4.3.0: เพิ่มวัดอัปโหลด, เลือกชุดทดสอบ 2/10/25 MB, กราฟสปีดสด, เกรดคุณภาพ และแสดง Cloudflare Edge PoP"
 }
