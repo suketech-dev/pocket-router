@@ -1,5 +1,7 @@
 package com.suketech.pocketrouter;
 
+import android.content.pm.PackageManager;
+
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -840,4 +842,136 @@ public class PocketRouterPlugin extends Plugin {
             default: return "Cellular";
         }
     }
+
+    @PluginMethod
+    public void scanNearbyEnvironment(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) {
+            call.reject("Context unavailable");
+            return;
+        }
+
+        boolean hasFineLocation =
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+        if (!hasFineLocation) {
+            JSObject res = new JSObject();
+            res.put("devices", new JSArray());
+            res.put("scannedAt", System.currentTimeMillis());
+            res.put("note", "กรุณาอนุญาตสิทธิ์ตำแหน่ง (Location) เพื่ออ่านรายชื่อ Wi-Fi รอบข้าง");
+            call.resolve(res);
+            return;
+        }
+
+        WifiManager wifiManager =
+            (WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        if (wifiManager == null) {
+            JSObject res = new JSObject();
+            res.put("devices", new JSArray());
+            res.put("scannedAt", System.currentTimeMillis());
+            res.put("note", "ไม่พบตัวรับสัญญาณ Wi-Fi ในอุปกรณ์");
+            call.resolve(res);
+            return;
+        }
+
+        boolean scanTriggered = false;
+        try {
+            @SuppressWarnings("deprecation")
+            boolean started = wifiManager.startScan();
+            scanTriggered = started;
+        } catch (Throwable ignored) {
+            // Android throttles startScan() to 4x / 2 min; getScanResults() still returns cached APs
+        }
+
+        List<ScanResult> rawResults;
+        try {
+            rawResults = wifiManager.getScanResults();
+        } catch (SecurityException se) {
+            JSObject res = new JSObject();
+            res.put("devices", new JSArray());
+            res.put("scannedAt", System.currentTimeMillis());
+            res.put("note", "สิทธิ์ตำแหน่งไม่เพียงพอสำหรับอ่านรายการ Wi-Fi");
+            call.resolve(res);
+            return;
+        }
+
+        if (rawResults == null || rawResults.isEmpty()) {
+            JSObject res = new JSObject();
+            res.put("devices", new JSArray());
+            res.put("scannedAt", System.currentTimeMillis());
+            res.put("note", "ไม่พบสัญญาณ Wi-Fi รอบข้าง (ตรวจสอบว่าเปิด Wi-Fi และ Location ของเครื่องแล้ว)");
+            call.resolve(res);
+            return;
+        }
+
+        // Deduplicate by BSSID (keep strongest RSSI)
+        Map<String, ScanResult> bestByBssid = new HashMap<>();
+        for (ScanResult sr : rawResults) {
+            if (sr == null) continue;
+            String key = (sr.BSSID != null && !sr.BSSID.isEmpty())
+                ? sr.BSSID.toLowerCase()
+                : ((sr.SSID != null ? sr.SSID : "hidden") + ":" + sr.frequency);
+            ScanResult prev = bestByBssid.get(key);
+            if (prev == null || sr.level > prev.level) {
+                bestByBssid.put(key, sr);
+            }
+        }
+
+        List<ScanResult> sorted = new ArrayList<>(bestByBssid.values());
+        Collections.sort(sorted, (a, b) -> Integer.compare(b.level, a.level));
+
+        long now = System.currentTimeMillis();
+        JSArray devices = new JSArray();
+        int limit = Math.min(sorted.size(), 40);
+        for (int i = 0; i < limit; i++) {
+            ScanResult sr = sorted.get(i);
+            boolean is5g = sr.frequency >= 4900;
+            int ch = prFrequencyToChannel(sr.frequency);
+            String sec = prParseWifiSecurity(sr.capabilities);
+            String ssid = (sr.SSID != null && !sr.SSID.trim().isEmpty())
+                ? sr.SSID.trim()
+                : "(ซ่อนชื่อ SSID)";
+            String bssid = (sr.BSSID != null && !sr.BSSID.isEmpty()) ? sr.BSSID : ("ap-" + i);
+
+            JSObject item = new JSObject();
+            item.put("id", "wifi:" + bssid.toLowerCase());
+            item.put("name", ssid);
+            item.put("kind", is5g ? "wifi_5" : "wifi_24");
+            item.put("rssiDbm", sr.level);
+            item.put(
+                "detail",
+                (ch > 0 ? "CH " + ch + " · " : "") + (is5g ? "5 GHz" : "2.4 GHz") + " · " + sec
+            );
+            item.put("seenAt", now);
+            item.put("source", "native_wifi");
+            devices.put(item);
+        }
+
+        JSObject res = new JSObject();
+        res.put("devices", devices);
+        res.put("scannedAt", now);
+        if (!scanTriggered) {
+            res.put("note", "แสดงผลจากแคชล่าสุดของ Android (ระบบจำกัดความถี่สแกน Wi-Fi 4 ครั้ง/2 นาที)");
+        }
+        call.resolve(res);
+    }
+
+    private int prFrequencyToChannel(int freqMhz) {
+        if (freqMhz == 2484) return 14;
+        if (freqMhz >= 2412 && freqMhz <= 2472) return (freqMhz - 2407) / 5;
+        if (freqMhz >= 5170 && freqMhz <= 5895) return (freqMhz - 5000) / 5;
+        if (freqMhz >= 5955 && freqMhz <= 7115) return (freqMhz - 5950) / 5;
+        return 0;
+    }
+
+    private String prParseWifiSecurity(String caps) {
+        if (caps == null) return "Open";
+        String u = caps.toUpperCase();
+        if (u.contains("SAE") || u.contains("WPA3")) return "WPA3";
+        if (u.contains("WPA2") || u.contains("RSN")) return "WPA2";
+        if (u.contains("WPA")) return "WPA";
+        if (u.contains("WEP")) return "WEP";
+        return "Open";
+    }
+
 }
