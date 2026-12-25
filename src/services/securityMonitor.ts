@@ -19,13 +19,14 @@ export interface SecurityCheckItem {
   id: string;
   label: string;
   passed: boolean;
-  severity: 'ok' | 'warn' | 'alert';
+  severity: 'ok' | 'warn' | 'alert' | 'unknown';
   detail: string;
 }
 
 export interface SecurityAudit {
   score: number;
   status: 'safe' | 'warning' | 'alert';
+  clientsStatus: 'ok' | 'unreadable' | 'intruder';
   unknownDevices: ConnectedDevice[];
   checks: SecurityCheckItem[];
   daysSinceRotation: number | null;
@@ -209,12 +210,20 @@ export function computeSecurityAudit(
   trustedList: TrustedDevice[],
   qrConfig: WifiQrConfig,
   vaultLocked: boolean,
-  lastRotatedAt: number | null = loadPasswordRotatedAt()
+  lastRotatedAt: number | null = loadPasswordRotatedAt(),
+  clientsReadable = true
 ): SecurityAudit {
   const trustedKeys = new Set(trustedList.map((t) => t.key));
-  const unknownDevices = scannedDevices.filter((d) => !trustedKeys.has(getDeviceKey(d)));
+  const unknownDevices = clientsReadable
+    ? scannedDevices.filter((d) => !trustedKeys.has(getDeviceKey(d)))
+    : [];
 
-  const noIntruder = unknownDevices.length === 0;
+  const noIntruder = clientsReadable && unknownDevices.length === 0;
+  const clientsStatus: SecurityAudit['clientsStatus'] = !clientsReadable
+    ? 'unreadable'
+    : unknownDevices.length > 0
+      ? 'intruder'
+      : 'ok';
   const hasEncryptedWifi = qrConfig.encryption === 'WPA';
   const passwordStrong =
     !qrConfig.password || (hasEncryptedWifi && isStrongPassword(qrConfig.password));
@@ -232,12 +241,14 @@ export function computeSecurityAudit(
       id: 'intruders',
       label: 'อุปกรณ์แปลกปลอมในวง',
       passed: noIntruder,
-      severity: noIntruder ? 'ok' : 'alert',
-      detail: noIntruder
-        ? scannedDevices.length > 0
-          ? `เชื่อถือครบทั้ง ${scannedDevices.length} เครื่อง`
-          : 'ยังไม่พบอุปกรณ์แปลกปลอม'
-        : `พบ ${unknownDevices.length} เครื่องที่ยังไม่ได้ยืนยันในรายการเชื่อถือ`
+      severity: !clientsReadable ? 'unknown' : noIntruder ? 'ok' : 'alert',
+      detail: !clientsReadable
+        ? 'ตรวจไม่ได้ — ไม่สามารถอ่านรายชื่ออุปกรณ์ในวง Hotspot ได้'
+        : noIntruder
+          ? scannedDevices.length > 0
+            ? `เชื่อถือครบทั้ง ${scannedDevices.length} เครื่อง`
+            : 'ยังไม่พบอุปกรณ์แปลกปลอม'
+          : `พบ ${unknownDevices.length} เครื่องที่ยังไม่ได้ยืนยันในรายการเชื่อถือ`
     },
     {
       id: 'encryption',
@@ -260,7 +271,7 @@ export function computeSecurityAudit(
       detail: vaultLocked
         ? 'เข้ารหัสด้วย PIN (PBKDF2 120k + AES-256-GCM)'
         : qrConfig.password
-          ? 'เก็บรหัสผ่านไว้โดยยังไม่ล็อก PIN Vault'
+          ? 'เก็บไว้ในหน่วยความจำชั่วคราว (ไม่บันทึกลง localStorage) แนะนำล็อกด้วย PIN Vault'
           : 'ไม่ได้เก็บรหัสผ่านแบบเปิดเผยในเครื่อง'
     },
     {
@@ -289,7 +300,8 @@ export function computeSecurityAudit(
   ];
 
   let score = 100;
-  if (!noIntruder) score -= 40;
+  if (!clientsReadable) score -= 25;
+  else if (!noIntruder) score -= 40;
   if (!hasEncryptedWifi) score -= 35;
   else if (!passwordStrong) score -= 18;
   if (!vaultSafe) score -= 12;
@@ -298,9 +310,13 @@ export function computeSecurityAudit(
   score = Math.max(0, score);
 
   const status: SecurityAudit['status'] =
-    !noIntruder || !hasEncryptedWifi ? 'alert' : score < 85 ? 'warning' : 'safe';
+    (clientsReadable && !noIntruder) || !hasEncryptedWifi
+      ? 'alert'
+      : !clientsReadable || score < 85
+        ? 'warning'
+        : 'safe';
 
-  return { score, status, unknownDevices, checks, daysSinceRotation };
+  return { score, status, clientsStatus, unknownDevices, checks, daysSinceRotation };
 }
 
 /**

@@ -29,6 +29,30 @@ export function extractToken(req) {
   return cleaned.length >= 16 && cleaned.length <= 128 ? cleaned : null;
 }
 
+export function getClientIp(req) {
+  const fwd = req.headers?.['x-forwarded-for'];
+  if (fwd) {
+    const first = (Array.isArray(fwd) ? fwd[0] : String(fwd)).split(',')[0]?.trim();
+    if (first) return first.slice(0, 64);
+  }
+  const realIp = req.headers?.['x-real-ip'];
+  if (realIp) {
+    const ip = (Array.isArray(realIp) ? realIp[0] : String(realIp)).trim();
+    if (ip) return ip.slice(0, 64);
+  }
+  return req.socket?.remoteAddress ? String(req.socket.remoteAddress).slice(0, 64) : 'unknown';
+}
+
+export function isSafeHttpsUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    return parsed.protocol === 'https:' && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function validateRouterId(id) {
   return typeof id === 'string' && ROUTER_ID_RE.test(id);
 }

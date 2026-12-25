@@ -38,7 +38,7 @@ export function WifiQrModal({
   const [showPassword, setShowPassword] = useState(false);
   const [encryption, setEncryption] = useState<'WPA' | 'nopass'>(config.encryption);
   const [pin, setPin] = useState('');
-  const [usePinVault, setUsePinVault] = useState(() => hasEncryptedQrVault());
+  const [usePinVault, setUsePinVault] = useState(() => hasEncryptedQrVault() || !config.password);
   const [isLocked, setIsLocked] = useState(() => hasEncryptedQrVault() && !config.ssid);
   const [pinError, setPinError] = useState<string | null>(null);
   const [failedAttempts, setFailedAttempts] = useState(0);
@@ -361,7 +361,7 @@ export function WifiQrModal({
                 />
               </label>
 
-              {usePinVault && (
+              {usePinVault ? (
                 <input
                   type="password"
                   inputMode="numeric"
@@ -372,6 +372,10 @@ export function WifiQrModal({
                   aria-label="ตั้ง PIN เข้ารหัส Vault"
                   className="w-full rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2 font-mono text-[13px] outline-none focus:border-[var(--v-fg)]"
                 />
+              ) : (
+                <div className="rounded-lg border border-[var(--v-amber)]/35 bg-[var(--v-amber)]/10 px-3 py-2 text-[11px] leading-snug text-[var(--v-amber)]">
+                  เพื่อความปลอดภัย รหัสผ่านจะไม่ถูกบันทึกลงเครื่องแบบไม่เข้ารหัส (เก็บไว้ใช้เฉพาะรอบนี้เท่านั้น)
+                </div>
               )}
 
               {pinError && (
@@ -397,7 +401,7 @@ export function WifiQrModal({
                   onClick={() => void handleSave()}
                   className="geist-btn-primary min-h-[44px] flex-1 rounded-lg text-[13px] font-medium"
                 >
-                  {usePinVault ? 'เข้ารหัสและบันทึก' : 'บันทึกไว้ในเครื่อง'}
+                  {usePinVault ? 'เข้ารหัสและบันทึก' : 'ใช้ชั่วคราว (ไม่เก็บรหัส)'}
                 </button>
               </div>
             </div>

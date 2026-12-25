@@ -132,11 +132,19 @@ function loadQrConfig(): WifiQrConfig {
     const raw = localStorage.getItem(QR_STORAGE_KEY);
     if (!raw) return DEFAULT_QR;
     const parsed = JSON.parse(raw) as Partial<WifiQrConfig>;
-    return {
+    const sanitized: WifiQrConfig = {
       ssid: typeof parsed.ssid === 'string' ? parsed.ssid : '',
-      password: typeof parsed.password === 'string' ? parsed.password : '',
+      password: '',
       encryption: parsed.encryption === 'nopass' ? 'nopass' : 'WPA'
     };
+    // Strip any legacy plaintext password from localStorage immediately.
+    if (typeof parsed.password === 'string' && parsed.password.length > 0) {
+      localStorage.setItem(
+        QR_STORAGE_KEY,
+        JSON.stringify({ ssid: sanitized.ssid, encryption: sanitized.encryption })
+      );
+    }
+    return sanitized;
   } catch {
     return DEFAULT_QR;
   }
@@ -218,6 +226,7 @@ export default function App() {
   const [dataCapMb, setDataCapMb] = useState<number>(initialPrefs.dataCapMb);
   const [alertEnabled, setAlertEnabled] = useState<boolean>(initialPrefs.alertEnabled);
   const [scanResult, setScanResult] = useState<ConnectedDevicesResult | null>(null);
+  const [scanError, setScanError] = useState(false);
   const [trustedDevices, setTrustedDevices] = useState<TrustedDevice[]>(loadTrustedDevices);
   const [securityLogs, setSecurityLogs] = useState<SecurityLogEntry[]>(loadSecurityLogs);
   const [vaultLocked, setVaultLocked] = useState<boolean>(() => hasEncryptedQrVault());
@@ -302,6 +311,11 @@ export default function App() {
     });
   };
 
+  const clientsReadable =
+    scanResult !== null &&
+    !scanError &&
+    !(Boolean(snapshot?.clientListRestricted) && scanResult.devices.length === 0);
+
   const securityAudit = useMemo(
     () =>
       computeSecurityAudit(
@@ -309,9 +323,10 @@ export default function App() {
         trustedDevices,
         qrConfig,
         vaultLocked,
-        passwordRotatedAt
+        passwordRotatedAt,
+        clientsReadable
       ),
-    [scanResult, trustedDevices, qrConfig, vaultLocked, passwordRotatedAt]
+    [scanResult, trustedDevices, qrConfig, vaultLocked, passwordRotatedAt, clientsReadable]
   );
 
   const trustedKeySet = useMemo(
@@ -601,6 +616,7 @@ export default function App() {
     setIsScanning(true);
     try {
       const res = await PocketRouter.scanConnectedDevices();
+      setScanError(false);
       setScanResult(res);
       const unknown = res.devices.filter((d) => !trustedKeySet.has(getDeviceKey(d)));
       if (unknown.length > 0) {
@@ -615,7 +631,8 @@ export default function App() {
         showNotice(res.note);
       }
     } catch {
-      showNotice('สแกนอุปกรณ์ในวง Hotspot ไม่สำเร็จ');
+      setScanError(true);
+      showNotice('ตรวจไม่ได้: สแกนอุปกรณ์ในวง Hotspot ไม่สำเร็จ');
     } finally {
       setIsScanning(false);
     }
@@ -733,9 +750,16 @@ export default function App() {
       showNotice('เข้ารหัส Wi-Fi QR Vault แล้ว');
     } else {
       try {
-        localStorage.setItem(QR_STORAGE_KEY, JSON.stringify(next));
+        // Persist only non-sensitive metadata; never store plaintext Wi-Fi password.
+        localStorage.setItem(
+          QR_STORAGE_KEY,
+          JSON.stringify({ ssid: next.ssid, encryption: next.encryption })
+        );
       } catch {
         // ignore
+      }
+      if (next.password) {
+        showNotice('เก็บชื่อ Wi-Fi แล้ว (รหัสผ่านใช้เฉพาะรอบนี้ แนะนำตั้ง PIN Vault)');
       }
     }
   };
@@ -1379,7 +1403,7 @@ export default function App() {
               <div className="flex min-w-0 items-center gap-2">
                 <Users className="h-4 w-4 shrink-0 text-[var(--v-fg)]" />
                 <h2 className="truncate text-[15px] font-semibold text-[var(--v-fg)]">
-                  อุปกรณ์ที่เชื่อมต่อ ({scanResult ? scanResult.devices.length : '—'})
+                  อุปกรณ์ที่เชื่อมต่อ ({clientsReadable ? scanResult.devices.length : 'ตรวจไม่ได้'})
                 </h2>
                 {securityAudit.unknownDevices.length > 0 && (
                   <span className="shrink-0 rounded-full border border-[var(--v-red)]/35 bg-[var(--v-red)]/10 px-2 py-0.5 text-[11px] font-semibold text-[var(--v-red)]">
@@ -1581,6 +1605,9 @@ export default function App() {
                   void sendCloudAlert(cloudCreds, 'test_alert', 'ทดสอบการเชื่อมต่อ Webhook จาก Pocket Router').then((r) => {
                     if (r.delivered) showNotice('ส่งแจ้งเตือน Webhook สำเร็จ');
                     else if (r.reason === 'webhook_not_configured') showNotice('ยังไม่ได้ตั้งค่า ALERT_WEBHOOK_URL บน Vercel');
+                    else if (r.reason === 'unknown_router_id') showNotice('ยังไม่ได้ลงทะเบียน Router ID นี้ กรุณากดซิงก์คลาวด์ก่อน');
+                    else if (r.reason === 'too_many_requests') showNotice('ส่งแจ้งเตือนถี่เกินไป (Rate Limit) กรุณารอสักครู่');
+                    else if (r.reason === 'cooldown_active') showNotice('อยู่ในช่วงพักส่งแจ้งเตือน (Cooldown) กรุณารอสักครู่');
                     else showNotice('ส่งแจ้งเตือนไม่สำเร็จ');
                   });
                 }}

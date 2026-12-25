@@ -193,8 +193,17 @@ export async function sendCloudAlert(
       },
       body: JSON.stringify({ routerId: creds.routerId, event, detail })
     });
-    const data = (await res.json()) as { ok?: boolean; delivered?: boolean; reason?: string };
-    return { ok: Boolean(res.ok && data.ok), delivered: data.delivered, reason: data.reason };
+    const data = (await res.json()) as {
+      ok?: boolean;
+      delivered?: boolean;
+      reason?: string;
+      error?: string;
+    };
+    return {
+      ok: Boolean(res.ok && data.ok),
+      delivered: data.delivered,
+      reason: data.reason ?? data.error
+    };
   } catch {
     return { ok: false, reason: 'network_error' };
   }

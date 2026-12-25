@@ -1,18 +1,32 @@
 import {
   clampNum,
   extractToken,
+  getClientIp,
   hashToken,
   safeEqualHex,
   sanitizeText,
   setApiHeaders,
   validateRouterId
 } from './_lib/auth.js';
-import { getRecord, getStorageMode, setRecord } from './_lib/store.js';
+import { checkRateLimit, getRecord, getStorageMode, setRecord } from './_lib/store.js';
 
 const MAX_HISTORY = 24;
+const IP_LIMIT = 60;
+const IP_WINDOW_SEC = 60;
 
 export default async function handler(req, res) {
   setApiHeaders(res);
+
+  const clientIp = getClientIp(req);
+  const ipLimit = await checkRateLimit(`pr:rl:tel:ip:${hashToken(clientIp).slice(0, 16)}`, IP_LIMIT, IP_WINDOW_SEC);
+  if (!ipLimit.allowed) {
+    res.setHeader('Retry-After', String(ipLimit.retryAfterSec));
+    return res.status(429).json({
+      ok: false,
+      error: 'too_many_requests',
+      retryAfterSec: ipLimit.retryAfterSec
+    });
+  }
 
   const token = extractToken(req);
   if (!token) {
@@ -53,7 +67,7 @@ export default async function handler(req, res) {
       connectedCount: clampNum(body.connectedCount, 0, 256) ?? 0,
       unknownCount: clampNum(body.unknownCount, 0, 256) ?? 0,
       securityScore: clampNum(body.securityScore, 0, 100) ?? 100,
-      appVersion: sanitizeText(body.appVersion, 20) ?? 'v4.0.0'
+      appVersion: sanitizeText(body.appVersion, 20) ?? 'v4.6.2'
     };
 
     const prevHistory = Array.isArray(existing?.history) ? existing.history : [];

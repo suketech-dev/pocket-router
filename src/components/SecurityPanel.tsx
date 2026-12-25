@@ -7,6 +7,7 @@ import {
   EyeOff,
   ExternalLink,
   Globe,
+  HelpCircle,
   KeyRound,
   Lock,
   RefreshCw,
@@ -221,9 +222,11 @@ export function SecurityPanel({
             <div className="text-[13px] font-semibold leading-snug text-[var(--v-fg)]">
               {audit.status === 'alert'
                 ? 'พบความเสี่ยงความปลอดภัย'
-                : audit.status === 'warning'
-                  ? 'ควรเสริมความปลอดภัย'
-                  : 'ความปลอดภัยอยู่ในเกณฑ์ดี'}
+                : audit.clientsStatus === 'unreadable'
+                  ? 'ตรวจไม่ได้บางส่วน'
+                  : audit.status === 'warning'
+                    ? 'ควรเสริมความปลอดภัย'
+                    : 'ความปลอดภัยอยู่ในเกณฑ์ดี'}
             </div>
             <div className="text-[12px] text-[var(--v-muted)]">
               ผ่านการตรวจ {passedCount} จาก {audit.checks.length} รายการ
@@ -239,7 +242,13 @@ export function SecurityPanel({
                 : 'border-[var(--v-green)]/35 bg-[var(--v-green)]/10 text-[var(--v-green)]'
           }`}
         >
-          {audit.status === 'alert' ? 'เสี่ยงสูง' : audit.status === 'warning' ? 'ควรตรวจ' : 'ปลอดภัย'}
+          {audit.status === 'alert'
+            ? 'เสี่ยงสูง'
+            : audit.clientsStatus === 'unreadable'
+              ? 'ตรวจไม่ได้'
+              : audit.status === 'warning'
+                ? 'ควรตรวจ'
+                : 'ปลอดภัย'}
         </span>
       </div>
 
@@ -302,6 +311,8 @@ export function SecurityPanel({
               <div className="flex min-w-0 items-center gap-2">
                 {c.severity === 'ok' ? (
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--v-green)]" />
+                ) : c.severity === 'unknown' ? (
+                  <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[var(--v-amber)]" />
                 ) : c.severity === 'warn' ? (
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--v-amber)]" />
                 ) : (

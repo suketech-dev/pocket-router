@@ -60,3 +60,46 @@ export async function setRecord(key, value, ttlSec = TTL_SECONDS) {
   }
   mem.set(key, { value, expiresAt: Date.now() + ttlSec * 1000 });
 }
+
+/**
+ * Fixed-window rate limiter backed by Upstash Redis (INCR + EXPIRE) or in-memory Map fallback.
+ * Returns { allowed, count, retryAfterSec }.
+ */
+export async function checkRateLimit(key, limit, windowSec) {
+  const safeLimit = Math.max(1, Math.floor(limit));
+  const safeWindow = Math.max(1, Math.floor(windowSec));
+
+  if (getStorageMode() === 'redis') {
+    const count = Number(await redisCommand(['INCR', key])) || 1;
+    if (count === 1) {
+      await redisCommand(['EXPIRE', key, String(safeWindow)]);
+    }
+    return {
+      allowed: count <= safeLimit,
+      count,
+      retryAfterSec: safeWindow
+    };
+  }
+
+  const mem = getMem();
+  const now = Date.now();
+  const entry = mem.get(key);
+  if (!entry || now > entry.expiresAt) {
+    if (mem.size > 1000) {
+      const oldestKey = mem.keys().next().value;
+      if (oldestKey) mem.delete(oldestKey);
+    }
+    mem.set(key, { value: 1, expiresAt: now + safeWindow * 1000 });
+    return { allowed: true, count: 1, retryAfterSec: safeWindow };
+  }
+
+  const nextCount = (typeof entry.value === 'number' ? entry.value : 0) + 1;
+  entry.value = nextCount;
+  mem.set(key, entry);
+  const retryAfterSec = Math.max(1, Math.ceil((entry.expiresAt - now) / 1000));
+  return {
+    allowed: nextCount <= safeLimit,
+    count: nextCount,
+    retryAfterSec
+  };
+}
