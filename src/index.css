@@ -71,7 +71,7 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
-  font-family: 'Geist', 'IBM Plex Sans Thai', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Google Sans', 'IBM Plex Sans Thai', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
   line-height: 1.45;
   background-color: var(--v-bg);
   color: var(--v-fg);
@@ -82,7 +82,7 @@ body,
 }
 
 .font-mono {
-  font-family: 'Geist Mono', 'IBM Plex Sans Thai', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: 'Google Sans Code', 'IBM Plex Sans Thai', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 button:focus-visible,

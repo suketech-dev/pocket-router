@@ -1,8 +1,8 @@
 {
-  "version": "v4.6.2",
-  "build": "2026.12.26.1",
-  "minVersion": "v4.6.2",
+  "version": "v4.6.3",
+  "build": "2026.12.26.2",
+  "minVersion": "v4.6.3",
   "forceUpdate": true,
-  "forceReason": "อัปเดตความปลอดภัย v4.6.2: ปิดช่องสแปม /api/alerts, เพิ่ม Rate Limit, แสดงสถานะตรวจไม่ได้เมื่ออ่านรายชื่ออุปกรณ์ไม่ได้ และเลิกเก็บรหัส Wi-Fi แบบไม่เข้ารหัส",
-  "notes": "Security v4.6.2: บังคับยืนยัน Router ID + Token บน /api/alerts (404/403), เพิ่ม Rate Limit (429), ตัดคะแนนเมื่ออ่านรายชื่ออุปกรณ์ไม่ได้ (ตรวจไม่ได้), และเลิกบันทึก plaintext password ใน localStorage"
+  "forceReason": "อัปเดตฟอนต์เป็น Google Sans และ Google Sans Code (ฟอนต์ตระกูลเดียวกับ Gemini)",
+  "notes": "UI v4.6.3: เปลี่ยนฟอนต์หลักเป็น Google Sans และ monospace เป็น Google Sans Code (fallback: IBM Plex Sans Thai)"
 }
