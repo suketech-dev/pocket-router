@@ -829,16 +829,7 @@ export default function App() {
         }`}
       >
         <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border border-[var(--v-border)] bg-[var(--v-surface)]">
-          <svg viewBox="0 0 512 512" className="h-full w-full" aria-hidden="true">
-            <rect width="512" height="512" fill="#0A0A0C" />
-            <g fill="none" stroke="#F5F5F7" strokeLinecap="round">
-              <path d="M168 206 A124 124 0 0 1 344 206" strokeWidth="28" strokeOpacity="0.45" />
-              <path d="M204 242 A74 74 0 0 1 308 242" strokeWidth="28" />
-            </g>
-            <rect x="136" y="286" width="240" height="104" rx="28" fill="#F5F5F7" />
-            <rect x="168" y="330" width="96" height="16" rx="8" fill="#0A0A0C" fillOpacity="0.18" />
-            <circle cx="326" cy="338" r="16" fill="#30D158" />
-          </svg>
+          <img src="/icon.svg" alt="" className="h-full w-full object-cover" aria-hidden="true" />
         </div>
         <div className="mt-4 flex items-center gap-2">
           <span className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--v-fg)]">
@@ -923,16 +914,7 @@ export default function App() {
       <header className="geist-topbar flex w-full shrink-0 items-center justify-between gap-2 pb-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--v-border)]">
-            <svg viewBox="0 0 512 512" className="h-full w-full" aria-hidden="true">
-              <rect width="512" height="512" fill="#0A0A0C" />
-              <g fill="none" stroke="#F5F5F7" strokeLinecap="round">
-                <path d="M168 206 A124 124 0 0 1 344 206" strokeWidth="30" strokeOpacity="0.45" />
-                <path d="M204 242 A74 74 0 0 1 308 242" strokeWidth="30" />
-              </g>
-              <rect x="136" y="286" width="240" height="104" rx="28" fill="#F5F5F7" />
-              <rect x="168" y="330" width="96" height="16" rx="8" fill="#0A0A0C" fillOpacity="0.18" />
-              <circle cx="326" cy="338" r="18" fill="#30D158" />
-            </svg>
+          <img src="/icon.svg" alt="" className="h-full w-full object-cover" aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <h1 className="truncate whitespace-nowrap text-[16px] font-semibold leading-tight tracking-[-0.02em] text-[var(--v-fg)]">

@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "cap:sync": "npx cap sync android",
-    "cap:open": "npx cap open android"
+    "cap:open": "npx cap open android",
+    "test:api": "node --test tests/api-security.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",

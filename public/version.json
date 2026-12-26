@@ -1,8 +1,8 @@
 {
-  "version": "v4.6.4",
-  "build": "2026.12.26.3",
-  "minVersion": "v4.6.4",
+  "version": "v4.6.5",
+  "build": "2026.12.26.4",
+  "minVersion": "v4.6.5",
   "forceUpdate": true,
-  "forceReason": "อัปเดตไอคอนแอป Pocket Router ใหม่ (Splash, Top Bar, Favicon)",
-  "notes": "Brand v4.6.4: ใช้ไอคอน Pocket Router SVG ใหม่พร้อมไฟ LED Always-On บน Favicon, Splash และ Top Bar"
+  "forceReason": "ลดโค้ดซ้ำใช้ /icon.svg กลาง และเพิ่มชุดทดสอบอัตโนมัติ API Security",
+  "notes": "Chore v4.6.5: ใช้ <img src='/icon.svg' /> แทน inline SVG (hex ใน .tsx กลับเป็น 0) และเพิ่ม tests/api-security.test.mjs (npm run test:api)"
 }
