@@ -67,7 +67,7 @@ export default async function handler(req, res) {
       connectedCount: clampNum(body.connectedCount, 0, 256) ?? 0,
       unknownCount: clampNum(body.unknownCount, 0, 256) ?? 0,
       securityScore: clampNum(body.securityScore, 0, 100) ?? 100,
-      appVersion: sanitizeText(body.appVersion, 20) ?? 'v4.6.5'
+      appVersion: sanitizeText(body.appVersion, 20) ?? 'v4.7.0'
     };
 
     const prevHistory = Array.isArray(existing?.history) ? existing.history : [];

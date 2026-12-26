@@ -1,8 +1,8 @@
 {
-  "version": "v4.6.5",
-  "build": "2026.12.26.4",
-  "minVersion": "v4.6.5",
+  "version": "v4.7.0",
+  "build": "2026.12.26.5",
+  "minVersion": "v4.7.0",
   "forceUpdate": true,
-  "forceReason": "ลดโค้ดซ้ำใช้ /icon.svg กลาง และเพิ่มชุดทดสอบอัตโนมัติ API Security",
-  "notes": "Chore v4.6.5: ใช้ <img src='/icon.svg' /> แทน inline SVG (hex ใน .tsx กลับเป็น 0) และเพิ่ม tests/api-security.test.mjs (npm run test:api)"
+  "forceReason": "ปรับโครงสร้าง v4.7.0 แยกมุมมองหลัก 3 ไฟล์และเพิ่มชุดทดสอบอัตโนมัติ",
+  "notes": "Refactor v4.7.0: แยก OverviewView, ClientsView, ToolsView ออกจาก App.tsx และเพิ่ม tests/contracts.test.mjs (npm test)"
 }
