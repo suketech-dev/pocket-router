@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#141416"/>
+      <stop offset="100%" stop-color="#050506"/>
+    </linearGradient>
+    <filter id="ledGlow" x="-120%" y="-120%" width="340%" height="340%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Full-bleed background for adaptive icon masking -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+
+  <!-- Subtle inner concentric pulse ring -->
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="2"/>
+
+  <!-- Minimalist 5G/Wi-Fi Signal Arcs -->
+  <g fill="none" stroke="#F5F5F7" stroke-linecap="round">
+    <path d="M168 206 A124 124 0 0 1 344 206" stroke-width="24" stroke-opacity="0.45"/>
+    <path d="M204 242 A74 74 0 0 1 308 242" stroke-width="24"/>
+  </g>
+
+  <!-- Minimalist Pocket Router Body -->
+  <rect x="136" y="286" width="240" height="104" rx="28" fill="#F5F5F7"/>
+
+  <!-- Router Detail Slot -->
+  <rect x="168" y="330" width="96" height="16" rx="8" fill="#0A0A0C" fill-opacity="0.18"/>
+
+  <!-- Always-On Active LED Dot -->
+  <circle cx="326" cy="338" r="16" fill="#30D158" filter="url(#ledGlow)"/>
+  <circle cx="326" cy="338" r="9" fill="#5EF082"/>
+</svg>

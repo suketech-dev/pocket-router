@@ -1,8 +1,8 @@
 {
-  "version": "v4.6.3",
-  "build": "2026.12.26.2",
-  "minVersion": "v4.6.3",
+  "version": "v4.6.4",
+  "build": "2026.12.26.3",
+  "minVersion": "v4.6.4",
   "forceUpdate": true,
-  "forceReason": "อัปเดตฟอนต์เป็น Google Sans และ Google Sans Code (ฟอนต์ตระกูลเดียวกับ Gemini)",
-  "notes": "UI v4.6.3: เปลี่ยนฟอนต์หลักเป็น Google Sans และ monospace เป็น Google Sans Code (fallback: IBM Plex Sans Thai)"
+  "forceReason": "อัปเดตไอคอนแอป Pocket Router ใหม่ (Splash, Top Bar, Favicon)",
+  "notes": "Brand v4.6.4: ใช้ไอคอน Pocket Router SVG ใหม่พร้อมไฟ LED Always-On บน Favicon, Splash และ Top Bar"
 }

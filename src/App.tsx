@@ -828,9 +828,16 @@ export default function App() {
           isBooting ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       >
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--v-fg)]">
-          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-[var(--v-bg)]" aria-hidden="true">
-            <path d="M12 3L22 20H2L12 3Z" />
+        <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border border-[var(--v-border)] bg-[var(--v-surface)]">
+          <svg viewBox="0 0 512 512" className="h-full w-full" aria-hidden="true">
+            <rect width="512" height="512" fill="#0A0A0C" />
+            <g fill="none" stroke="#F5F5F7" strokeLinecap="round">
+              <path d="M168 206 A124 124 0 0 1 344 206" strokeWidth="28" strokeOpacity="0.45" />
+              <path d="M204 242 A74 74 0 0 1 308 242" strokeWidth="28" />
+            </g>
+            <rect x="136" y="286" width="240" height="104" rx="28" fill="#F5F5F7" />
+            <rect x="168" y="330" width="96" height="16" rx="8" fill="#0A0A0C" fillOpacity="0.18" />
+            <circle cx="326" cy="338" r="16" fill="#30D158" />
           </svg>
         </div>
         <div className="mt-4 flex items-center gap-2">
@@ -915,9 +922,16 @@ export default function App() {
       {/* Full-Width iOS Translucent Top Bar (max 3 trailing actions, zero title wrap) */}
       <header className="geist-topbar flex w-full shrink-0 items-center justify-between gap-2 pb-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--v-fg)]">
-            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-[var(--v-bg)]" aria-hidden="true">
-              <path d="M12 3L22 20H2L12 3Z" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--v-border)]">
+            <svg viewBox="0 0 512 512" className="h-full w-full" aria-hidden="true">
+              <rect width="512" height="512" fill="#0A0A0C" />
+              <g fill="none" stroke="#F5F5F7" strokeLinecap="round">
+                <path d="M168 206 A124 124 0 0 1 344 206" strokeWidth="30" strokeOpacity="0.45" />
+                <path d="M204 242 A74 74 0 0 1 308 242" strokeWidth="30" />
+              </g>
+              <rect x="136" y="286" width="240" height="104" rx="28" fill="#F5F5F7" />
+              <rect x="168" y="330" width="96" height="16" rx="8" fill="#0A0A0C" fillOpacity="0.18" />
+              <circle cx="326" cy="338" r="18" fill="#30D158" />
             </svg>
           </div>
           <div className="min-w-0">
