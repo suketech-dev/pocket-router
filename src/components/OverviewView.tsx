@@ -80,6 +80,7 @@ export interface OverviewViewProps {
   onToggleAlert: () => void;
   onQuickJump: (nav: 'clients' | 'tools', sub: 'nearby' | 'speed' | 'security') => void;
   onCheckUpdate: () => void;
+  onOpenNightClock: () => void;
 }
 
 export function OverviewView({
@@ -108,7 +109,8 @@ export function OverviewView({
   onResetSession,
   onToggleAlert,
   onQuickJump,
-  onCheckUpdate
+  onCheckUpdate,
+  onOpenNightClock
 }: OverviewViewProps) {
   return (
         <main className="geist-view-enter flex flex-col gap-2.5">
@@ -374,6 +376,13 @@ export function OverviewView({
               className="min-h-[44px] px-1.5 font-medium text-[var(--v-fg)] underline-offset-4 hover:underline disabled:opacity-50"
             >
               {isCheckingUpdate ? '• กำลังเช็กแพตช์...' : '• เช็กอัปเดต'}
+            </button>
+            <button
+              type="button"
+              onClick={onOpenNightClock}
+              className="min-h-[44px] px-1.5 font-medium text-[var(--v-fg)] underline-offset-4 hover:underline"
+            >
+              • โหมดกลางคืน
             </button>
           </div>
         </main>

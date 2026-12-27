@@ -81,6 +81,18 @@ export function saveTrustedDevices(list: TrustedDevice[]): void {
   }
 }
 
+export function renameTrustedDevice(
+  list: TrustedDevice[],
+  key: string,
+  label: string
+): TrustedDevice[] {
+  const cleaned = label.trim().slice(0, 32);
+  if (!cleaned) return list;
+  const next = list.map((item) => (item.key === key ? { ...item, label: cleaned } : item));
+  saveTrustedDevices(next);
+  return next;
+}
+
 export function loadPasswordRotatedAt(): number | null {
   try {
     const raw = localStorage.getItem(ROTATION_KEY);

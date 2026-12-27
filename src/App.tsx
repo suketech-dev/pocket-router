@@ -30,6 +30,7 @@ import {
   loadSecurityLogs,
   loadTrustedDevices,
   markPasswordRotated,
+  renameTrustedDevice,
   saveTrustedDevices,
   type SecurityLogEntry,
   type TrustedDevice
@@ -38,6 +39,7 @@ import { WifiQrModal } from './components/WifiQrModal';
 import { OverviewView } from './components/OverviewView';
 import { ClientsView } from './components/ClientsView';
 import { ToolsView } from './components/ToolsView';
+import { NightClockOverlay } from './components/NightClockOverlay';
 import {
   createFreshCredentials,
   fetchRemoteTelemetry,
@@ -181,6 +183,7 @@ export default function App() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
+  const [nightClockOpen, setNightClockOpen] = useState(false);
   const [qrConfig, setQrConfig] = useState<WifiQrConfig>(loadQrConfig);
   const [notice, setNotice] = useState<string | null>(null);
   const [isBooting, setIsBooting] = useState(true);
@@ -200,6 +203,7 @@ export default function App() {
 
   const prevSampleRef = useRef<{ rx: number; tx: number; ts: number } | null>(null);
   const lastAlertAtRef = useRef(0);
+  const intruderCooldownRef = useRef<Map<string, number>>(new Map());
   const capWarnedRef = useRef(false);
   const tickRef = useRef(0);
   const inFlightRef = useRef(false);
@@ -569,11 +573,25 @@ export default function App() {
       setScanResult(res);
       const unknown = res.devices.filter((d) => !trustedKeySet.has(getDeviceKey(d)));
       if (unknown.length > 0) {
+        const now = Date.now();
+        const cooldownMs = 300_000; // 5 min per-device cooldown to avoid repeat spam
+        const freshUnknown = unknown.filter((u) => {
+          const k = getDeviceKey(u);
+          const last = intruderCooldownRef.current.get(k) ?? 0;
+          if (now - last < cooldownMs) return false;
+          intruderCooldownRef.current.set(k, now);
+          return true;
+        });
         const ips = unknown.map((u) => u.ip).join(', ');
         showNotice(`พบอุปกรณ์แปลกปลอม ${unknown.length} เครื่อง!`);
-        setSecurityLogs(appendSecurityLog('alert', `พบอุปกรณ์แปลกปลอม: ${ips}`));
-        if (cloudCreds.syncEnabled) void sendCloudAlert(cloudCreds, 'intruder_detected', `พบอุปกรณ์แปลกปลอม: ${ips}`);
-        triggerWatchdogAlert('offline');
+        if (freshUnknown.length > 0) {
+          const freshIps = freshUnknown.map((u) => u.ip).join(', ');
+          setSecurityLogs(appendSecurityLog('alert', `พบอุปกรณ์แปลกปลอม: ${freshIps}`));
+          if (cloudCreds.syncEnabled) void sendCloudAlert(cloudCreds, 'intruder_detected', `พบอุปกรณ์แปลกปลอม: ${freshIps}`);
+          triggerWatchdogAlert('offline');
+        } else {
+          setSecurityLogs(appendSecurityLog('warn', `พบเครื่องแปลกปลอมเดิม (Cooldown): ${ips}`));
+        }
       } else if (res.devices.length > 0) {
         showNotice(`อุปกรณ์ทั้ง ${res.devices.length} เครื่องอยู่ในรายการเชื่อถือ`);
       } else if (res.note) {
@@ -611,6 +629,12 @@ export default function App() {
     }
     setTrustedDevices(next);
     saveTrustedDevices(next);
+  };
+
+  const handleRenameTrusted = (key: string, label: string) => {
+    const next = renameTrustedDevice(trustedDevices, key, label);
+    setTrustedDevices(next);
+    showNotice(`เปลี่ยนชื่ออุปกรณ์เป็น "${label.trim()}" แล้ว`);
   };
 
   const handleRevokeTrusted = (key: string) => {
@@ -1047,6 +1071,10 @@ export default function App() {
             }
           }}
           onCheckUpdate={() => void runPatchCheck(true)}
+          onOpenNightClock={() => {
+            triggerHaptic(8);
+            setNightClockOpen(true);
+          }}
         />
       )}
 
@@ -1124,6 +1152,7 @@ export default function App() {
           }}
           onMarkPasswordRotated={handleMarkPasswordRotated}
           onTrustDevice={handleToggleTrust}
+          onRenameTrusted={handleRenameTrusted}
           onRevokeTrusted={handleRevokeTrusted}
           onOpenHotspotSettings={() => void handleOpenSettings()}
           onOpenQrVault={() => setQrOpen(true)}
@@ -1221,6 +1250,16 @@ export default function App() {
           </button>
         </div>
       </nav>
+
+      <NightClockOverlay
+        open={nightClockOpen}
+        onClose={() => setNightClockOpen(false)}
+        active={active}
+        snapshot={snapshot}
+        probe={probe}
+        rxRate={rxRate}
+        txRate={txRate}
+      />
 
       <WifiQrModal
         open={qrOpen}

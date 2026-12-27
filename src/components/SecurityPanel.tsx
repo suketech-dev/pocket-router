@@ -10,6 +10,7 @@ import {
   HelpCircle,
   KeyRound,
   Lock,
+  Pencil,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -39,6 +40,7 @@ interface SecurityPanelProps {
   onPasswordGenerated: (pwd: string, length: PasswordLength) => void;
   onMarkPasswordRotated: () => void;
   onTrustDevice: (dev: ConnectedDevice) => void;
+  onRenameTrusted: (key: string, label: string) => void;
   onRevokeTrusted: (key: string) => void;
   onOpenHotspotSettings: () => void;
   onOpenQrVault: () => void;
@@ -66,6 +68,7 @@ export function SecurityPanel({
   onPasswordGenerated,
   onMarkPasswordRotated,
   onTrustDevice,
+  onRenameTrusted,
   onRevokeTrusted,
   onOpenHotspotSettings,
   onOpenQrVault
@@ -79,6 +82,8 @@ export function SecurityPanel({
   const [privacyReport, setPrivacyReport] = useState<NetworkPrivacyReport | null>(null);
   const [checkingPrivacy, setCheckingPrivacy] = useState(false);
   const [revealIp, setRevealIp] = useState(false);
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [editLabel, setEditLabel] = useState('');
 
   const copyTimerRef = useRef<number | null>(null);
   const logCopyTimerRef = useRef<number | null>(null);
@@ -493,30 +498,76 @@ export function SecurityPanel({
           </div>
         ) : (
           <div className="divide-y divide-[var(--v-border)] overflow-hidden rounded-xl border border-[var(--v-border)]">
-            {trustedDevices.map((item) => (
-              <div
-                key={item.key}
-                className="flex items-center justify-between gap-2 bg-[var(--v-surface)] px-3 py-2"
-              >
-                <div className="min-w-0">
-                  <div className="truncate text-[12px] font-medium text-[var(--v-fg)]">
-                    {item.label || item.ip}
-                  </div>
-                  <div className="truncate font-mono text-[11px] text-[var(--v-muted)]">
-                    {item.mac ?? item.ip}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onRevokeTrusted(item.key)}
-                  aria-label={`ลบ ${item.label || item.ip} ออกจากรายการเชื่อถือ`}
-                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-[var(--v-red)]"
+            {trustedDevices.map((item) => {
+              const isEditing = editingKey === item.key;
+              return (
+                <div
+                  key={item.key}
+                  className="flex items-center justify-between gap-2 bg-[var(--v-surface)] px-3 py-2"
                 >
-                  <UserX className="h-3.5 w-3.5" />
-                  <span>ถอดออก</span>
-                </button>
-              </div>
-            ))}
+                  {isEditing ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (editLabel.trim()) onRenameTrusted(item.key, editLabel);
+                        setEditingKey(null);
+                      }}
+                      className="flex flex-1 items-center gap-1.5"
+                    >
+                      <input
+                        type="text"
+                        maxLength={32}
+                        autoFocus
+                        value={editLabel}
+                        onChange={(e) => setEditLabel(e.target.value)}
+                        placeholder="ตั้งชื่ออุปกรณ์ (เช่น iPad)"
+                        aria-label="ชื่ออุปกรณ์ที่เชื่อถือ"
+                        className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-[var(--v-border-strong)] bg-[var(--v-surface-2)] px-2.5 text-[12px] outline-none focus:border-[var(--v-fg)]"
+                      />
+                      <button
+                        type="submit"
+                        className="geist-btn-primary min-h-[44px] shrink-0 rounded-lg px-3 text-[11px] font-semibold"
+                      >
+                        บันทึก
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[12px] font-medium text-[var(--v-fg)]">
+                          {item.label || item.ip}
+                        </div>
+                        <div className="truncate font-mono text-[11px] text-[var(--v-muted)]">
+                          {item.mac ?? item.ip}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingKey(item.key);
+                            setEditLabel(item.label || item.ip);
+                          }}
+                          aria-label={`แก้ชื่อ ${item.label || item.ip}`}
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[var(--v-muted)] hover:text-[var(--v-fg)]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onRevokeTrusted(item.key)}
+                          aria-label={`ลบ ${item.label || item.ip} ออกจากรายการเชื่อถือ`}
+                          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-[var(--v-red)]"
+                        >
+                          <UserX className="h-3.5 w-3.5" />
+                          <span>ถอดออก</span>
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

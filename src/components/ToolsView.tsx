@@ -29,6 +29,7 @@ export interface ToolsViewProps {
   onPasswordGenerated: (pwd: string, len: PasswordLength) => void;
   onMarkPasswordRotated: () => void;
   onTrustDevice: (dev: ConnectedDevice) => void;
+  onRenameTrusted: (key: string, label: string) => void;
   onRevokeTrusted: (key: string) => void;
   onOpenHotspotSettings: () => void;
   onOpenQrVault: () => void;
@@ -53,6 +54,7 @@ export function ToolsView({
   onPasswordGenerated,
   onMarkPasswordRotated,
   onTrustDevice,
+  onRenameTrusted,
   onRevokeTrusted,
   onOpenHotspotSettings,
   onOpenQrVault,
@@ -140,6 +142,7 @@ export function ToolsView({
             onPasswordGenerated={onPasswordGenerated}
             onMarkPasswordRotated={onMarkPasswordRotated}
             onTrustDevice={onTrustDevice}
+            onRenameTrusted={onRenameTrusted}
             onRevokeTrusted={onRevokeTrusted}
             onOpenHotspotSettings={onOpenHotspotSettings}
             onOpenQrVault={onOpenQrVault}

@@ -1,8 +1,8 @@
 {
-  "version": "v4.7.2",
-  "build": "2026.12.27.2",
-  "minVersion": "v4.7.2",
+  "version": "v4.8.0",
+  "build": "2026.12.28.1",
+  "minVersion": "v4.8.0",
   "forceUpdate": true,
-  "forceReason": "ยุบโค้ดที่ซ้ำซ้อนเหลือจุดเดียว (clipboard, safeJsonParse, ROUTER_ID_RE, version)",
-  "notes": "Refactor v4.7.2: สร้าง src/utils/clipboard.ts, ย้าย safeJsonParse เข้า api/_lib/auth.js, รวม ROUTER_ID_RE และสร้าง api/_lib/version.js เป็น single source of truth"
+  "forceReason": "ฟีเจอร์ใหม่ v4.8.0: ตั้งชื่ออุปกรณ์ที่เชื่อถือ, Cooldown แจ้งเตือนเครื่องแปลกปลอมรายเครื่อง และโหมดนาฬิกากลางคืน OLED",
+  "notes": "Feature v4.8.0: แก้ชื่อเล่นอุปกรณ์ที่เชื่อถือได้ใน SecurityPanel, Cooldown 5 นาทีต่อ MAC/IP และเพิ่ม NightClockOverlay กันเบิร์นอิน OLED"
 }
