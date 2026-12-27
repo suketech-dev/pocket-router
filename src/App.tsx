@@ -82,7 +82,7 @@ interface RouterPrefs {
 }
 
 type MainNavTab = 'overview' | 'clients' | 'tools';
-type ToolSubTab = 'cloud' | 'security' | 'speed';
+type ToolSubTab = 'cloud' | 'band' | 'security' | 'speed';
 type ClientSubTab = 'hotspot' | 'nearby';
 
 function loadPrefs(): RouterPrefs {
@@ -1066,7 +1066,7 @@ export default function App() {
               setClientTab('nearby');
               setActiveNav('clients');
             } else {
-              setToolTab(sub === 'speed' ? 'speed' : 'security');
+              setToolTab(sub === 'speed' ? 'speed' : sub === 'band' ? 'band' : 'security');
               setActiveNav('tools');
             }
           }}
@@ -1111,6 +1111,7 @@ export default function App() {
             triggerHaptic(8);
             setToolTab(tab);
           }}
+          snapshot={snapshot}
           cloudCreds={cloudCreds}
           serviceHealth={serviceHealth}
           lastCloudSyncAt={lastCloudSyncAt}
@@ -1155,7 +1156,13 @@ export default function App() {
           onRenameTrusted={handleRenameTrusted}
           onRevokeTrusted={handleRevokeTrusted}
           onOpenHotspotSettings={() => void handleOpenSettings()}
+          onOpenNearbyScan={() => {
+            triggerHaptic(8);
+            setClientTab('nearby');
+            setActiveNav('clients');
+          }}
           onOpenQrVault={() => setQrOpen(true)}
+          onNotice={showNotice}
           speedLabel={speedLabel}
         />
       )}

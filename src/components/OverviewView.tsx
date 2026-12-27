@@ -78,7 +78,7 @@ export interface OverviewViewProps {
   onCycleCap: () => void;
   onResetSession: () => void;
   onToggleAlert: () => void;
-  onQuickJump: (nav: 'clients' | 'tools', sub: 'nearby' | 'speed' | 'security') => void;
+  onQuickJump: (nav: 'clients' | 'tools', sub: 'nearby' | 'speed' | 'security' | 'band') => void;
   onCheckUpdate: () => void;
   onOpenNightClock: () => void;
 }
@@ -284,6 +284,14 @@ export function OverviewView({
 
           {/* Smart Signal & Wi-Fi Spectrum Card */}
           <section className="geist-card rounded-xl p-3">
+            <button
+              type="button"
+              onClick={() => onQuickJump('tools', 'band')}
+              className="mb-2 flex min-h-[44px] w-full items-center justify-between rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 text-left text-[12px] font-medium text-[var(--v-fg)]"
+            >
+              <span>โหมดปรับแต่งย่านสัญญาณ</span>
+              <span className="font-mono text-[11px] text-[var(--v-muted)]">ปรับแต่ง →</span>
+            </button>
             <div className="flex items-start gap-2.5 rounded-lg border border-[var(--v-border)] bg-[var(--v-surface-2)] px-3 py-2.5 text-[13px]">
               {diag?.isSlowRisk ? (
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--v-amber)]" />

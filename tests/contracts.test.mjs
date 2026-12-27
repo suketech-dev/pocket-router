@@ -42,3 +42,12 @@ test('no hardcoded hex colors in src/**/*.tsx', () => {
   };
   checkDir('src');
 });
+
+test('bandTuner provides honest non-root presets and channel congestion scoring', () => {
+  const bt = fs.readFileSync('src/services/bandTuner.ts', 'utf8');
+  assert.ok(bt.includes("const CHANNELS_24 = [1, 6, 11]"));
+  assert.ok(bt.includes("const CHANNELS_5 = [36, 40, 44, 48, 149, 153, 157, 161]"));
+  assert.ok(bt.includes('parseChannelFromDetail'));
+  assert.ok(bt.includes('analyzeWifiChannels'));
+  assert.ok(bt.includes('evaluateCellularFit'));
+});

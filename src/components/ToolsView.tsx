@@ -1,4 +1,5 @@
-import { Cloud, Gauge, Shield } from 'lucide-react';
+import { Cloud, Gauge, Shield, SlidersHorizontal } from 'lucide-react';
+import { BandTunerPanel } from './BandTunerPanel';
 import { CloudServicePanel } from './CloudServicePanel';
 import { SecurityPanel } from './SecurityPanel';
 import { SpeedTestPanel } from './SpeedTestPanel';
@@ -9,11 +10,12 @@ import type {
   SecurityLogEntry,
   TrustedDevice
 } from '../services/securityMonitor';
-import type { ConnectedDevice } from '../types/router';
+import type { ConnectedDevice, RouterSnapshot } from '../types/router';
 
 export interface ToolsViewProps {
-  toolTab: 'cloud' | 'security' | 'speed';
-  onChangeToolTab: (tab: 'cloud' | 'security' | 'speed') => void;
+  toolTab: 'cloud' | 'band' | 'security' | 'speed';
+  onChangeToolTab: (tab: 'cloud' | 'band' | 'security' | 'speed') => void;
+  snapshot: RouterSnapshot | null;
   cloudCreds: CloudCredentials;
   serviceHealth: ServiceHealth | null;
   lastCloudSyncAt: number | null;
@@ -32,13 +34,16 @@ export interface ToolsViewProps {
   onRenameTrusted: (key: string, label: string) => void;
   onRevokeTrusted: (key: string) => void;
   onOpenHotspotSettings: () => void;
+  onOpenNearbyScan: () => void;
   onOpenQrVault: () => void;
+  onNotice: (msg: string) => void;
   speedLabel: string;
 }
 
 export function ToolsView({
   toolTab,
   onChangeToolTab,
+  snapshot,
   cloudCreds,
   serviceHealth,
   lastCloudSyncAt,
@@ -57,7 +62,9 @@ export function ToolsView({
   onRenameTrusted,
   onRevokeTrusted,
   onOpenHotspotSettings,
+  onOpenNearbyScan,
   onOpenQrVault,
+  onNotice,
   speedLabel
 }: ToolsViewProps) {
   return (
@@ -67,41 +74,53 @@ export function ToolsView({
         <span className="font-mono text-[12px] text-[var(--v-muted)]">
           {toolTab === 'cloud'
             ? 'คลาวด์ซิงก์'
-            : toolTab === 'security'
-              ? `คะแนน ${securityAudit.score}/100`
-              : 'Cloudflare Edge'}
+            : toolTab === 'band'
+              ? 'ปรับแต่งย่านคลื่น'
+              : toolTab === 'security'
+                ? `คะแนน ${securityAudit.score}/100`
+                : 'Cloudflare Edge'}
         </span>
       </div>
 
       <div
         role="tablist"
-        aria-label="เครื่องมือคลาวด์ วิเคราะห์ และป้องกัน"
-        className="ios-segmented grid-cols-3 text-[12px]"
+        aria-label="เครื่องมือคลาวด์ ย่านสัญญาณ ป้องกัน และวัดสปีด"
+        className="ios-segmented grid-cols-4 text-[11px]"
       >
         <button
           type="button"
           role="tab"
           aria-selected={toolTab === 'cloud'}
           onClick={() => onChangeToolTab('cloud')}
-          className="ios-segmented-item flex min-h-[44px] items-center justify-center gap-1 font-medium"
+          className="ios-segmented-item flex min-h-[44px] items-center justify-center gap-1 px-1 font-medium"
         >
-          <Cloud className="h-3.5 w-3.5" />
-          <span>คลาวด์</span>
+          <Cloud className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">คลาวด์</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={toolTab === 'band'}
+          onClick={() => onChangeToolTab('band')}
+          className="ios-segmented-item flex min-h-[44px] items-center justify-center gap-1 px-1 font-medium"
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">ย่านคลื่น</span>
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={toolTab === 'security'}
           onClick={() => onChangeToolTab('security')}
-          className="ios-segmented-item relative flex min-h-[44px] items-center justify-center gap-1 font-medium"
+          className="ios-segmented-item relative flex min-h-[44px] items-center justify-center gap-1 px-1 font-medium"
         >
-          <Shield className="h-3.5 w-3.5" />
-          <span>ปลอดภัย</span>
+          <Shield className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">ปลอดภัย</span>
           {securityAudit.status !== 'safe' && (
             <>
               <span
                 aria-hidden="true"
-                className={`h-1.5 w-1.5 rounded-full ${
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                   securityAudit.status === 'alert' ? 'bg-[var(--v-red)]' : 'bg-[var(--v-amber)]'
                 }`}
               />
@@ -114,10 +133,10 @@ export function ToolsView({
           role="tab"
           aria-selected={toolTab === 'speed'}
           onClick={() => onChangeToolTab('speed')}
-          className="ios-segmented-item flex min-h-[44px] items-center justify-center gap-1 font-medium"
+          className="ios-segmented-item flex min-h-[44px] items-center justify-center gap-1 px-1 font-medium"
         >
-          <Gauge className="h-3.5 w-3.5" />
-          <span>วัดสปีด</span>
+          <Gauge className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">วัดสปีด</span>
         </button>
       </div>
 
@@ -132,6 +151,13 @@ export function ToolsView({
             onSyncNow={onSyncNow}
             onTestAlert={onTestAlert}
             onRotateCredentials={onRotateCredentials}
+          />
+        ) : toolTab === 'band' ? (
+          <BandTunerPanel
+            snapshot={snapshot}
+            onOpenHotspotSettings={onOpenHotspotSettings}
+            onOpenNearbyScan={onOpenNearbyScan}
+            onNotice={onNotice}
           />
         ) : toolTab === 'security' ? (
           <SecurityPanel
