@@ -135,10 +135,21 @@ export async function fetchServiceHealth(timeoutMs = 4500): Promise<ServiceHealt
   }
 }
 
+async function safeParseJson<T>(res: Response): Promise<T | null> {
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 export async function pushTelemetryHeartbeat(
   creds: CloudCredentials,
-  payload: CloudTelemetryPayload
+  payload: CloudTelemetryPayload,
+  timeoutMs = 6000
 ): Promise<{ ok: boolean; storage?: 'redis' | 'memory'; updatedAt?: number; error?: string }> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch('/api/telemetry', {
       method: 'POST',
@@ -146,44 +157,57 @@ export async function pushTelemetryHeartbeat(
         'Content-Type': 'application/json',
         'x-router-token': creds.token
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: controller.signal
     });
-    const data = (await res.json()) as {
+    const data = await safeParseJson<{
       ok?: boolean;
       storage?: 'redis' | 'memory';
       updatedAt?: number;
       error?: string;
-    };
-    if (!res.ok || !data.ok) {
-      return { ok: false, error: data.error ?? `HTTP ${res.status}` };
+    }>(res);
+    if (!res.ok || !data?.ok) {
+      return { ok: false, error: data?.error ?? `HTTP ${res.status}` };
     }
     return { ok: true, storage: data.storage, updatedAt: data.updatedAt };
-  } catch {
-    return { ok: false, error: 'network_error' };
+  } catch (err) {
+    const isAbort = err instanceof DOMException && err.name === 'AbortError';
+    return { ok: false, error: isAbort ? 'timeout' : 'network_error' };
+  } finally {
+    window.clearTimeout(timer);
   }
 }
 
 export async function fetchRemoteTelemetry(
   routerId: string,
-  token: string
+  token: string,
+  timeoutMs = 6000
 ): Promise<RemoteTelemetryResponse | null> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(`/api/telemetry?routerId=${encodeURIComponent(routerId)}&t=${Date.now()}`, {
       cache: 'no-store',
-      headers: { 'x-router-token': token }
+      headers: { 'x-router-token': token },
+      signal: controller.signal
     });
     if (!res.ok) return null;
-    return (await res.json()) as RemoteTelemetryResponse;
+    return await safeParseJson<RemoteTelemetryResponse>(res);
   } catch {
     return null;
+  } finally {
+    window.clearTimeout(timer);
   }
 }
 
 export async function sendCloudAlert(
   creds: CloudCredentials,
   event: 'intruder_detected' | 'quota_exceeded' | 'battery_low' | 'test_alert',
-  detail: string
+  detail: string,
+  timeoutMs = 6500
 ): Promise<{ ok: boolean; delivered?: boolean; reason?: string }> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch('/api/alerts', {
       method: 'POST',
@@ -191,20 +215,24 @@ export async function sendCloudAlert(
         'Content-Type': 'application/json',
         'x-router-token': creds.token
       },
-      body: JSON.stringify({ routerId: creds.routerId, event, detail })
+      body: JSON.stringify({ routerId: creds.routerId, event, detail }),
+      signal: controller.signal
     });
-    const data = (await res.json()) as {
+    const data = await safeParseJson<{
       ok?: boolean;
       delivered?: boolean;
       reason?: string;
       error?: string;
-    };
+    }>(res);
     return {
-      ok: Boolean(res.ok && data.ok),
-      delivered: data.delivered,
-      reason: data.reason ?? data.error
+      ok: Boolean(res.ok && data?.ok),
+      delivered: data?.delivered,
+      reason: data?.reason ?? data?.error ?? (!res.ok ? `HTTP ${res.status}` : undefined)
     };
-  } catch {
-    return { ok: false, reason: 'network_error' };
+  } catch (err) {
+    const isAbort = err instanceof DOMException && err.name === 'AbortError';
+    return { ok: false, reason: isAbort ? 'timeout' : 'network_error' };
+  } finally {
+    window.clearTimeout(timer);
   }
 }

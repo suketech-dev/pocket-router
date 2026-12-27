@@ -367,7 +367,10 @@ export default function App() {
         setLastCloudSyncAt(res.updatedAt);
         if (manual) showNotice(`ซิงก์ขึ้นคลาวด์แล้ว (${res.storage === 'redis' ? 'Redis' : 'Memory'})`);
       } else if (manual) {
-        showNotice('ซิงก์ขึ้นคลาวด์ไม่สำเร็จ');
+        if (res.error === 'too_many_requests') showNotice('ซิงก์ถี่เกินไป (Rate Limit) กรุณารอสักครู่');
+        else if (res.error === 'router_token_mismatch') showNotice('Token ไม่ตรงกับ Router ID นี้ แนะนำรีเซ็ตคีย์ใหม่');
+        else if (res.error === 'timeout') showNotice('ซิงก์หมดเวลา (Timeout) ตรวจสอบอินเทอร์เน็ต');
+        else showNotice(`ซิงก์ขึ้นคลาวด์ไม่สำเร็จ (${res.error ?? 'unknown'})`);
       }
     } finally {
       setIsCloudSyncing(false);
@@ -968,7 +971,9 @@ export default function App() {
                   </div>
                   <div className="text-[11px] text-[var(--v-muted)]">
                     {remoteData
-                      ? `อัปเดตล่าสุด ${new Date(remoteData.updatedAt).toLocaleTimeString('th-TH')} · ${remoteData.latest.networkType} · แบต ${remoteData.latest.batteryPercent ?? '--'}% · Ping ${remoteData.latest.latencyMs ?? '--'}ms`
+                      ? Date.now() - remoteData.updatedAt > 120_000
+                        ? `ตรวจไม่ได้ · ข้อมูลเก่าเกิน 2 นาที (ล่าสุด ${new Date(remoteData.updatedAt).toLocaleTimeString('th-TH')})`
+                        : `อัปเดตล่าสุด ${new Date(remoteData.updatedAt).toLocaleTimeString('th-TH')} · ${remoteData.latest.networkType} · แบต ${remoteData.latest.batteryPercent ?? '--'}% · Ping ${remoteData.latest.latencyMs ?? '--'}ms`
                       : 'กำลังรอข้อมูล Heartbeat จากเราเตอร์...'}
                   </div>
                 </div>

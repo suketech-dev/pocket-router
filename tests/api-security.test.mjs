@@ -95,3 +95,31 @@ test('alerts API verifies token, enforces test_alert cooldown, and rate limits I
   assert.equal(hit429, true);
   assert.equal(calls, 1);
 });
+
+test('alerts API returns 504 webhook_timeout on AbortError', async () => {
+  const routerId = 'PR-AB00CD12';
+  const token = 'tok_timeout_1234567890abcdef';
+  process.env.ALERT_WEBHOOK_URL = 'https://hooks.example.com/slow';
+
+  const regRes = makeRes();
+  await telemetryHandler({
+    method: 'POST',
+    headers: { 'x-forwarded-for': '198.51.100.55', 'x-router-token': token },
+    body: { routerId, networkType: '5G NSA', batteryPercent: 90 }
+  }, regRes);
+  assert.equal(regRes.statusCode, 200);
+
+  globalThis.fetch = async () => {
+    const e = new Error('aborted');
+    e.name = 'AbortError';
+    throw e;
+  };
+  const res = makeRes();
+  await alertsHandler({
+    method: 'POST',
+    headers: { 'x-forwarded-for': '198.51.100.56', 'x-router-token': token },
+    body: { routerId, event: 'intruder_detected', detail: 'timeout test' }
+  }, res);
+  assert.equal(res.statusCode, 504);
+  assert.equal(res.body.error, 'webhook_timeout');
+});

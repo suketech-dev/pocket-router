@@ -16,17 +16,24 @@ export function getStorageMode() {
 async function redisCommand(parts) {
   const base = process.env.UPSTASH_REDIS_REST_URL.replace(/\/$/, '');
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  const res = await fetch(base, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(parts)
-  });
-  if (!res.ok) throw new Error(`redis_http_${res.status}`);
-  const data = await res.json();
-  return data.result ?? null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  try {
+    const res = await fetch(base, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(parts),
+      signal: controller.signal
+    });
+    if (!res.ok) throw new Error(`redis_http_${res.status}`);
+    const data = await res.json();
+    return data.result ?? null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function getRecord(key) {
@@ -71,13 +78,22 @@ export async function checkRateLimit(key, limit, windowSec) {
 
   if (getStorageMode() === 'redis') {
     const count = Number(await redisCommand(['INCR', key])) || 1;
+    let ttl = safeWindow;
     if (count === 1) {
       await redisCommand(['EXPIRE', key, String(safeWindow)]);
+    } else {
+      const currentTtl = Number(await redisCommand(['TTL', key]));
+      if (!Number.isFinite(currentTtl) || currentTtl < 0) {
+        // Recover from a missed EXPIRE so rate-limit keys never lock permanently
+        await redisCommand(['EXPIRE', key, String(safeWindow)]);
+      } else {
+        ttl = Math.max(1, currentTtl);
+      }
     }
     return {
       allowed: count <= safeLimit,
       count,
-      retryAfterSec: safeWindow
+      retryAfterSec: ttl
     };
   }
 

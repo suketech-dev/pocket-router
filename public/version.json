@@ -1,8 +1,8 @@
 {
-  "version": "v4.7.0",
-  "build": "2026.12.26.5",
-  "minVersion": "v4.7.0",
+  "version": "v4.7.1",
+  "build": "2026.12.27.1",
+  "minVersion": "v4.7.1",
   "forceUpdate": true,
-  "forceReason": "ปรับโครงสร้าง v4.7.0 แยกมุมมองหลัก 3 ไฟล์และเพิ่มชุดทดสอบอัตโนมัติ",
-  "notes": "Refactor v4.7.0: แยก OverviewView, ClientsView, ToolsView ออกจาก App.tsx และเพิ่ม tests/contracts.test.mjs (npm test)"
+  "forceReason": "แก้ไขความเสถียรทั้งระบบ: timeout บน API/Client, กู้คืน EXPIRE ใน Redis, เตือน Memory และตรวจข้อมูลค้าง Remote Monitor",
+  "notes": "Fix v4.7.1: เพิ่ม AbortController timeout บน store.js, alerts.js, cloudService.ts + safe JSON parse, กู้คืน EXPIRE ใน Redis, เตือนโหมด Memory ในหน้าคลาวด์ และขึ้นตรวจไม่ได้เมื่อ Remote Monitor ค้างเกิน 2 นาที"
 }

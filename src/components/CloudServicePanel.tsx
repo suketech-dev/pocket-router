@@ -171,8 +171,23 @@ export function CloudServicePanel({
       <div className="divide-y divide-[var(--v-border)] overflow-hidden rounded-lg border border-[var(--v-border)] text-[12px]">
         <div className="flex items-center justify-between bg-[var(--v-surface-2)] px-3 py-2.5">
           <span className="text-[var(--v-muted)]">พื้นที่เก็บข้อมูลคลาวด์</span>
-          <span className="font-mono font-medium text-[var(--v-fg)]">{storageLabel}</span>
+          <span
+            className={`font-mono font-medium ${
+              health?.storage === 'memory'
+                ? 'text-[var(--v-amber)]'
+                : health?.storage === 'redis'
+                  ? 'text-[var(--v-green)]'
+                  : 'text-[var(--v-fg)]'
+            }`}
+          >
+            {storageLabel}
+          </span>
         </div>
+        {health?.storage === 'memory' && (
+          <div className="bg-[var(--v-amber)]/10 px-3 py-2 text-[11px] leading-snug text-[var(--v-amber)]">
+            โหมด Memory อาจรีเซ็ตเมื่อ cold start — แนะนำตั้ง UPSTASH_REDIS_REST_URL และ TOKEN บน Vercel เพื่อให้ Rate Limit และข้อมูลคงถาวร
+          </div>
+        )}
         <div className="flex items-center justify-between bg-[var(--v-surface-2)] px-3 py-2.5">
           <span className="text-[var(--v-muted)]">การแจ้งเตือน Webhook</span>
           <span className="font-mono font-medium text-[var(--v-fg)]">

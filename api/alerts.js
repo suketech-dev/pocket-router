@@ -86,19 +86,28 @@ export default async function handler(req, res) {
   const text = `[Pocket Router ${body.routerId}] ${body.event}: ${detail}`;
   const cooldownSec = body.event === 'test_alert' ? TEST_ALERT_COOLDOWN_SEC : COOLDOWN_SEC;
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
   try {
     const hookRes = await fetch(webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: text, text })
+      body: JSON.stringify({ content: text, text }),
+      signal: controller.signal
     });
     if (!hookRes.ok) {
       return res.status(502).json({ ok: false, error: 'webhook_delivery_failed' });
     }
     await setRecord(cooldownKey, { ts: Date.now() }, cooldownSec);
     return res.status(200).json({ ok: true, delivered: true });
-  } catch {
-    return res.status(502).json({ ok: false, error: 'webhook_network_error' });
+  } catch (err) {
+    const isTimeout = err && err.name === 'AbortError';
+    return res.status(isTimeout ? 504 : 502).json({
+      ok: false,
+      error: isTimeout ? 'webhook_timeout' : 'webhook_network_error'
+    });
+  } finally {
+    clearTimeout(timer);
   }
 }
 
