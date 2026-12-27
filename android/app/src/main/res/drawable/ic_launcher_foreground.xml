@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="18.36"
+        android:translateY="18.36"
+        android:scaleX="0.13922"
+        android:scaleY="0.13922">
+        <!-- Outer Wi-Fi / 5G arc -->
+        <path
+            android:pathData="M168,206 A124,124 0 0,1 344,206"
+            android:strokeColor="#F5F5F7"
+            android:strokeAlpha="0.45"
+            android:strokeWidth="26"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <!-- Inner Wi-Fi / 5G arc -->
+        <path
+            android:pathData="M204,242 A74,74 0 0,1 308,242"
+            android:strokeColor="#F5F5F7"
+            android:strokeWidth="26"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <!-- Pocket Router rounded body (136,286 -> 376,390, rx=28) -->
+        <path
+            android:fillColor="#F5F5F7"
+            android:pathData="M164,286 L348,286 A28,28 0 0,1 376,314 L376,362 A28,28 0 0,1 348,390 L164,390 A28,28 0 0,1 136,362 L136,314 A28,28 0 0,1 164,286 Z" />
+        <!-- Subtle slot bar (168,330 -> 264,346, rx=8) -->
+        <path
+            android:fillColor="#0A0A0C"
+            android:fillAlpha="0.18"
+            android:pathData="M176,330 L256,330 A8,8 0 0,1 264,338 A8,8 0 0,1 256,346 L176,346 A8,8 0 0,1 168,338 A8,8 0 0,1 176,330 Z" />
+        <!-- Always-On LED dot (cx=326, cy=338, r=16) -->
+        <path
+            android:fillColor="#30D158"
+            android:pathData="M310,338 A16,16 0 1,1 342,338 A16,16 0 1,1 310,338 Z" />
+        <path
+            android:fillColor="#5EF082"
+            android:pathData="M317,338 A9,9 0 1,1 335,338 A9,9 0 1,1 317,338 Z" />
+    </group>
+</vector>
