@@ -5,6 +5,7 @@ import fs from 'node:fs';
 test('version.json, otaUpdater.ts, health.js, and telemetry.js are in sync with forceUpdate=true', () => {
   const vj = JSON.parse(fs.readFileSync('public/version.json', 'utf8'));
   const ota = fs.readFileSync('src/services/otaUpdater.ts', 'utf8');
+  const apiVer = fs.readFileSync('api/_lib/version.js', 'utf8');
   const health = fs.readFileSync('api/health.js', 'utf8');
   const tel = fs.readFileSync('api/telemetry.js', 'utf8');
 
@@ -13,8 +14,10 @@ test('version.json, otaUpdater.ts, health.js, and telemetry.js are in sync with 
   assert.match(ota, new RegExp(`CURRENT_APP_VERSION\\s*=\\s*'${vj.version}'`));
   assert.match(ota, new RegExp(`CURRENT_BUILD_ID\\s*=\\s*'${vj.build}'`));
   assert.match(ota, /ALWAYS_FORCE_UPDATE\s*=\s*true/);
-  assert.ok(health.includes(vj.version), 'api/health.js version mismatch');
-  assert.ok(tel.includes(vj.version), 'api/telemetry.js version mismatch');
+  assert.ok(apiVer.includes(vj.version), 'api/_lib/version.js version mismatch');
+  assert.ok(apiVer.includes(vj.build), 'api/_lib/version.js build mismatch');
+  assert.ok(health.includes("from './_lib/version.js'"), 'api/health.js must use shared version');
+  assert.ok(tel.includes("from './_lib/version.js'"), 'api/telemetry.js must use shared version');
 });
 
 test('securityMonitor enforces unreadable device penalty and never marks unread data safe', () => {

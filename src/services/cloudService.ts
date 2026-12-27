@@ -51,6 +51,7 @@ export interface RemoteTelemetryResponse {
 }
 
 const CLOUD_STORAGE_KEY = 'pocket_router_cloud_v1';
+const ROUTER_ID_RE = /^PR-[A-F0-9]{6,12}$/;
 
 function randomHex(byteCount: number): string {
   const bytes = new Uint8Array(byteCount);
@@ -73,7 +74,7 @@ export function loadCloudCredentials(): CloudCredentials {
       const parsed = JSON.parse(raw) as Partial<CloudCredentials>;
       if (
         typeof parsed.routerId === 'string' &&
-        /^PR-[A-F0-9]{6,12}$/.test(parsed.routerId) &&
+        ROUTER_ID_RE.test(parsed.routerId) &&
         typeof parsed.token === 'string' &&
         parsed.token.length >= 16
       ) {
@@ -108,7 +109,7 @@ export function parseRemoteMonitorFromUrl(): { routerId: string; token: string }
   try {
     const params = new URLSearchParams(window.location.search);
     const routerId = params.get('monitor');
-    if (!routerId || !/^PR-[A-F0-9]{6,12}$/.test(routerId)) return null;
+    if (!routerId || !ROUTER_ID_RE.test(routerId)) return null;
     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const token = hashParams.get('token');
     if (!token || token.length < 16) return null;

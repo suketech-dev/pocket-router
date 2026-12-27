@@ -18,6 +18,7 @@ import {
   UserX
 } from 'lucide-react';
 import type { ConnectedDevice } from '../types/router';
+import { copyToClipboard } from '../utils/clipboard';
 import {
   checkNetworkPrivacy,
   estimatePasswordEntropyBits,
@@ -93,25 +94,7 @@ export function SecurityPanel({
     return () => window.clearTimeout(t);
   }, [confirmClear]);
 
-  const copyText = async (text: string): Promise<boolean> => {
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-        return true;
-      }
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      document.body.removeChild(ta);
-      return ok;
-    } catch {
-      return false;
-    }
-  };
+
 
   const handleGenerate = () => {
     const pwd = generateStrongPassword(pwdLength);
@@ -122,7 +105,7 @@ export function SecurityPanel({
 
   const handleCopyPwd = async () => {
     if (!generatedPwd) return;
-    const ok = await copyText(generatedPwd);
+    const ok = await copyToClipboard(generatedPwd);
     setCopyState(ok ? 'copied' : 'error');
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
     copyTimerRef.current = window.setTimeout(() => {
@@ -149,7 +132,7 @@ export function SecurityPanel({
           `[${new Date(e.timestamp).toLocaleString('th-TH')}] [${e.level.toUpperCase()}] ${e.message}`
       )
       .join('\n');
-    const ok = await copyText(text);
+    const ok = await copyToClipboard(text);
     if (ok) {
       setLogCopyState('copied');
       if (logCopyTimerRef.current !== null) window.clearTimeout(logCopyTimerRef.current);

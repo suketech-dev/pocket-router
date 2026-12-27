@@ -4,11 +4,13 @@ import {
   getClientIp,
   hashToken,
   safeEqualHex,
+  safeJsonParse,
   sanitizeText,
   setApiHeaders,
   validateRouterId
 } from './_lib/auth.js';
 import { checkRateLimit, getRecord, getStorageMode, setRecord } from './_lib/store.js';
+import { APP_VERSION } from './_lib/version.js';
 
 const MAX_HISTORY = 24;
 const IP_LIMIT = 60;
@@ -67,7 +69,7 @@ export default async function handler(req, res) {
       connectedCount: clampNum(body.connectedCount, 0, 256) ?? 0,
       unknownCount: clampNum(body.unknownCount, 0, 256) ?? 0,
       securityScore: clampNum(body.securityScore, 0, 100) ?? 100,
-      appVersion: sanitizeText(body.appVersion, 20) ?? 'v4.7.1'
+      appVersion: sanitizeText(body.appVersion, 20) ?? APP_VERSION
     };
 
     const prevHistory = Array.isArray(existing?.history) ? existing.history : [];
@@ -122,10 +124,3 @@ export default async function handler(req, res) {
   return res.status(405).json({ error: 'method_not_allowed' });
 }
 
-function safeJsonParse(raw) {
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}

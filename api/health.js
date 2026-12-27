@@ -1,5 +1,6 @@
 import { setApiHeaders } from './_lib/auth.js';
 import { getStorageMode } from './_lib/store.js';
+import { APP_BUILD, APP_VERSION } from './_lib/version.js';
 
 export default function handler(req, res) {
   setApiHeaders(res);
@@ -9,8 +10,8 @@ export default function handler(req, res) {
   return res.status(200).json({
     ok: true,
     service: 'pocket-router-api',
-    version: 'v4.7.1',
-    build: '2026.12.27.1',
+    version: APP_VERSION,
+    build: APP_BUILD,
     storage: getStorageMode(),
     webhookConfigured: Boolean(process.env.ALERT_WEBHOOK_URL),
     serverTime: Date.now()

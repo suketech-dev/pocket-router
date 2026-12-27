@@ -4,6 +4,7 @@ import {
   hashToken,
   isSafeHttpsUrl,
   safeEqualHex,
+  safeJsonParse,
   sanitizeText,
   setApiHeaders,
   validateRouterId
@@ -111,10 +112,3 @@ export default async function handler(req, res) {
   }
 }
 
-function safeJsonParse(raw) {
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}

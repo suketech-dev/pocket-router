@@ -1,8 +1,8 @@
 {
-  "version": "v4.7.1",
-  "build": "2026.12.27.1",
-  "minVersion": "v4.7.1",
+  "version": "v4.7.2",
+  "build": "2026.12.27.2",
+  "minVersion": "v4.7.2",
   "forceUpdate": true,
-  "forceReason": "แก้ไขความเสถียรทั้งระบบ: timeout บน API/Client, กู้คืน EXPIRE ใน Redis, เตือน Memory และตรวจข้อมูลค้าง Remote Monitor",
-  "notes": "Fix v4.7.1: เพิ่ม AbortController timeout บน store.js, alerts.js, cloudService.ts + safe JSON parse, กู้คืน EXPIRE ใน Redis, เตือนโหมด Memory ในหน้าคลาวด์ และขึ้นตรวจไม่ได้เมื่อ Remote Monitor ค้างเกิน 2 นาที"
+  "forceReason": "ยุบโค้ดที่ซ้ำซ้อนเหลือจุดเดียว (clipboard, safeJsonParse, ROUTER_ID_RE, version)",
+  "notes": "Refactor v4.7.2: สร้าง src/utils/clipboard.ts, ย้าย safeJsonParse เข้า api/_lib/auth.js, รวม ROUTER_ID_RE และสร้าง api/_lib/version.js เป็น single source of truth"
 }

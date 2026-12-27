@@ -67,3 +67,11 @@ export function sanitizeText(val, maxLen = 64) {
   const trimmed = val.trim().replace(/[\x00-\x1F\x7F]/g, '');
   return trimmed ? trimmed.slice(0, maxLen) : null;
 }
+
+export function safeJsonParse(raw) {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}

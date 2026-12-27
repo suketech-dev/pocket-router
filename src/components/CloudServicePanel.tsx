@@ -5,6 +5,7 @@ import {
   type CloudCredentials,
   type ServiceHealth
 } from '../services/cloudService';
+import { copyToClipboard } from '../utils/clipboard';
 
 interface CloudServicePanelProps {
   creds: CloudCredentials;
@@ -42,25 +43,8 @@ export function CloudServicePanel({
   }, [confirmRotate]);
 
   const handleCopyLink = async () => {
-    const url = buildRemoteMonitorUrl(creds);
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-      } else {
-        const ta = document.createElement('textarea');
-        ta.value = url;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        const ok = document.execCommand('copy');
-        document.body.removeChild(ta);
-        if (!ok) throw new Error('copy_failed');
-      }
-      setCopyState('copied');
-    } catch {
-      setCopyState('error');
-    }
+    const ok = await copyToClipboard(buildRemoteMonitorUrl(creds));
+    setCopyState(ok ? 'copied' : 'error');
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
     copyTimerRef.current = window.setTimeout(() => {
       setCopyState('idle');
