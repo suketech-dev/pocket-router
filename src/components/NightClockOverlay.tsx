@@ -34,11 +34,17 @@ export function NightClockOverlay({
 
   useEffect(() => {
     if (!open) return;
+    // Sync immediately on open so stale mount timestamp never flashes
+    setNow(new Date());
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') setNow(new Date());
+    };
     window.addEventListener('keydown', onKey);
-    const clockId = window.setInterval(() => setNow(new Date()), 10_000);
+    document.addEventListener('visibilitychange', onVisible);
+    const clockId = window.setInterval(() => setNow(new Date()), 1_000);
     // Subtle pixel shift every 60s to prevent OLED burn-in on always-on routers
     const shiftId = window.setInterval(() => {
       setShift({
@@ -48,6 +54,7 @@ export function NightClockOverlay({
     }, 60_000);
     return () => {
       window.removeEventListener('keydown', onKey);
+      document.removeEventListener('visibilitychange', onVisible);
       window.clearInterval(clockId);
       window.clearInterval(shiftId);
     };
@@ -76,7 +83,7 @@ export function NightClockOverlay({
     >
       <div
         style={{ transform: `translate(${shift.x}px, ${shift.y}px)` }}
-        className="flex w-full max-w-sm flex-col items-center gap-6 transition-transform duration-1000"
+        className="flex w-full flex-col items-center gap-6 transition-transform duration-1000"
       >
         <div className="text-center">
           <div className="font-mono text-[68px] font-semibold leading-none tracking-[-0.04em] tabular-nums text-white/90">
@@ -88,25 +95,27 @@ export function NightClockOverlay({
         </div>
 
         <div className="grid w-full grid-cols-3 gap-2.5 text-center">
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] px-2 py-3">
+          <div className="flex flex-col items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] px-2 py-3">
             <div className="text-[11px] text-white/45">แบตเตอรี่</div>
-            <div className="mt-1 inline-flex items-center gap-1 font-mono text-[15px] font-semibold tabular-nums text-white/85">
-              <BatteryCharging className="h-3.5 w-3.5 text-[var(--v-green)]" />
+            <div className="mt-1 inline-flex items-center gap-1 font-mono text-[15px] font-semibold leading-tight tabular-nums text-white/85">
+              <BatteryCharging className="h-3.5 w-3.5 shrink-0 text-[var(--v-green)]" />
               {snapshot?.batteryPercent ?? '--'}%
             </div>
           </div>
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] px-2 py-3">
+          <div className="flex flex-col items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] px-2 py-3">
             <div className="text-[11px] text-white/45">ความหน่วง</div>
-            <div className="mt-1 font-mono text-[15px] font-semibold tabular-nums text-white/85">
+            <div className="mt-1 font-mono text-[15px] font-semibold leading-tight tabular-nums text-white/85">
               {probe.latencyMs ?? '--'}
               <span className="ml-0.5 text-[11px] font-normal text-white/45">ms</span>
             </div>
           </div>
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] px-2 py-3">
+          <div className="flex flex-col items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] px-2 py-3">
             <div className="text-[11px] text-white/45">Uptime</div>
-            <div className="mt-1 scale-90 font-mono text-[13px] font-semibold text-white/85">
-              <UptimeClock active={active} startedAt={snapshot?.keepAliveStartedAt ?? null} />
-            </div>
+            <UptimeClock
+              active={active}
+              startedAt={snapshot?.keepAliveStartedAt ?? null}
+              className="mt-1 font-mono text-[15px] font-semibold leading-tight tabular-nums text-white/85"
+            />
           </div>
         </div>
 

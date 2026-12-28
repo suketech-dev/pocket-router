@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 interface UptimeClockProps {
   active: boolean;
   startedAt: number | null;
+  className?: string;
 }
 
 function formatUptime(startedAt: number | null, now: number): string {
@@ -14,7 +15,7 @@ function formatUptime(startedAt: number | null, now: number): string {
   return `${h}:${m}:${s}`;
 }
 
-export function UptimeClock({ active, startedAt }: UptimeClockProps) {
+export function UptimeClock({ active, startedAt, className }: UptimeClockProps) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -26,9 +27,12 @@ export function UptimeClock({ active, startedAt }: UptimeClockProps) {
 
   return (
     <div
-      className={`mt-1 text-[23px] font-semibold leading-snug tracking-tight text-[var(--v-fg)] ${
-        active ? 'font-mono tabular-nums' : ''
-      }`}
+      className={
+        className ??
+        `mt-1 text-[23px] font-semibold leading-snug tracking-tight text-[var(--v-fg)] ${
+          active ? 'font-mono tabular-nums' : ''
+        }`
+      }
     >
       {active ? formatUptime(startedAt, now) : 'พร้อมใช้งาน'}
     </div>
